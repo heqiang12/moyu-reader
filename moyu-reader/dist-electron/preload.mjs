@@ -23,7 +23,9 @@ const IPC_CHANNELS = {
   UPDATE_BOOK: "books:update",
   // 阅读进度
   GET_PROGRESS: "progress:get",
-  SET_PROGRESS: "progress:set"
+  SET_PROGRESS: "progress:set",
+  // 搜索
+  SEARCH_BOOKS: "books:search"
 };
 contextBridge.exposeInMainWorld("electron", {
   // IPC 通道

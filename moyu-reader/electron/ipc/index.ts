@@ -1,26 +1,11 @@
 import { ipcMain, BrowserWindow } from 'electron'
-import Store from 'electron-store'
 import { windowManager } from '../services/windowManager'
-import { searchService } from '../services/searchService'
+import { searchService as bookSearchService } from '../services/searchService'
+import { store } from '../store'
 
-// 初始化 electron-store
-const store = new Store({
-  defaults: {
-    settings: {
-      fontSize: 16,
-      fontFamily: 'sans-serif',
-      theme: 'light',
-      opacity: 90,
-      charsPerLine: 80,
-      hideDelay: 500,
-    },
-    sources: [],
-    books: [],
-    readingProgress: {},
-  },
-})
+console.log('IPC Module loaded. SearchService:', bookSearchService)
 
-// 暴露 store 供其他模块使用
+// 暴露 store 供其他模块使用 (保持兼容性，虽然最好是直接引用 store.ts)
 export { store }
 
 // IPC 通道定义
@@ -208,6 +193,6 @@ export function registerIpcHandlers() {
   // 网络搜书
   ipcMain.handle(IPC_CHANNELS.SEARCH_BOOKS, async (_, keyword: string) => {
     const sources = store.get('sources', []) as any[]
-    return await searchService.search(keyword, sources)
+    return await bookSearchService.search(keyword, sources)
   })
 }

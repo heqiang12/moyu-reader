@@ -64,8 +64,9 @@ export class RuleEngine {
       return RuleType.JSONPATH
     }
 
-    // 检测 Regex: 包含正则语法
-    if (/^\/.*\/\w*$/.test(rule) || /^(?!\$|\//).*\?.*/.test(rule)) {
+    // 检测 Regex: 包含正则语法 (以 / 开头结尾，或者包含 ?)
+    // 使用简单的字符串判断代替复杂的正则匹配，避免 esbuild 解析错误
+    if ((rule.startsWith('/') && rule.endsWith('/')) || (!rule.startsWith('$') && !rule.startsWith('/') && rule.includes('?'))) {
       return RuleType.REGEX
     }
 

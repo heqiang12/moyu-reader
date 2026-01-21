@@ -20,12 +20,18 @@ async function handleSearch() {
     const { electron } = window as any
     if (electron?.ipcRenderer) {
       // 调用主进程搜索
-      const results = await electron.ipcRenderer.invoke(electron.ipcChannels.SEARCH_BOOKS, keyword.value.trim())
+      const channel = electron.ipcChannels.SEARCH_BOOKS || 'books:search'
+      // ALERT FOR DEBUGGING
+      // alert('Start searching via: ' + channel) 
+      console.log('Searching via IPC:', channel, 'Keyword:', keyword.value.trim())
+      
+      const results = await electron.ipcRenderer.invoke(channel, keyword.value.trim())
       searchResults.value = results
     }
-  } catch (e) {
+  } catch (e: any) {
     console.error('Search failed:', e)
-    alert('搜索失败，请检查书源配置或网络连接')
+    console.error('Error details:', e.message, e.stack)
+    alert(`Search failed: ${e.message || 'Unknown error'}`)
   } finally {
     isSearching.value = false
   }

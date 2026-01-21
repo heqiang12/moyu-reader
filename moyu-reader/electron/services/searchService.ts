@@ -3,6 +3,9 @@ import { httpClient } from '../../core/http'
 import { BookSource, SearchBook } from '../../core/types'
 
 export class SearchService {
+  constructor() {
+    console.log('SearchService initialized')
+  }
   /**
    * 搜索书籍
    * @param keyword 关键词
@@ -15,7 +18,7 @@ export class SearchService {
     // 过滤启用的且有搜索规则的书源
     const validSources = sources.filter(s => s.enabled && s.ruleSearch)
     
-    console.log(`开始搜索: 关键词="${keyword}", 可用书源=${validSources.length}`)
+    console.log(`Start searching: keyword="${keyword}", validSources=${validSources.length}`)
 
     // 生成 Promise 列表
     const tasks = validSources.map(source => this.searchOne(keyword, source))
@@ -28,11 +31,11 @@ export class SearchService {
         results.push(...res.value)
       } else {
         // 这里的错误已经被 searchOne 捕获并打印了，通常不会走到这里除非 searchOne 抛出异常
-        console.error('搜索源未知错误:', res.reason)
+        console.error('Source search unknown error:', res.reason)
       }
     })
 
-    console.log(`搜索完成: 总结果数=${results.length}`)
+    console.log(`Search completed: total results=${results.length}`)
     return results
   }
 
@@ -55,7 +58,7 @@ export class SearchService {
       // 替换页码 (默认为 1)
       url = url.replace(/{{page}}/g, '1').replace(/%page%/g, '1')
 
-      console.log(`[${source.bookSourceName}] 请求 URL: ${url}`)
+      console.log(`[${source.bookSourceName}] Request URL: ${url}`)
 
       // 获取响应
       // 根据书源规则，可能需要特定的 headers (charset 等暂时忽略，假设 UTF-8)
@@ -64,7 +67,7 @@ export class SearchService {
       // 如果没有列表规则，无法解析
       const listRule = searchRule.bookList
       if (!listRule) {
-        console.warn(`[${source.bookSourceName}] 缺少 bookList 规则`)
+        console.warn(`[${source.bookSourceName}] Missing bookList rule`)
         return []
       }
 
@@ -92,7 +95,7 @@ export class SearchService {
       // 执行解析
       const items = ruleEngine.parseList<any>(content, listRule, itemRules)
       
-      console.log(`[${source.bookSourceName}] 解析得到 ${items.length} 条结果`)
+      console.log(`[${source.bookSourceName}] Parsed ${items.length} items`)
 
       // 格式化结果
       return items.map(item => {
@@ -101,7 +104,7 @@ export class SearchService {
 
         return {
           name: item.name.trim(),
-          author: item.author ? item.author.trim() : '未知',
+          author: item.author ? item.author.trim() : 'Unknown',
           // 处理 URL 相对路径
           bookUrl: ruleEngine.resolveUrl(source.bookSourceUrl, item.bookUrl),
           coverUrl: item.coverUrl ? ruleEngine.resolveUrl(source.bookSourceUrl, item.coverUrl) : undefined,
@@ -115,7 +118,7 @@ export class SearchService {
       }).filter((item): item is SearchBook => item !== null)
 
     } catch (e: any) {
-      console.error(`[${source.bookSourceName}] 搜索失败:`, e.message)
+      console.error(`[${source.bookSourceName}] Search failed:`, e.message)
       return []
     }
   }

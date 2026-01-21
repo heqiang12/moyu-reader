@@ -11,6 +11,7 @@ const __dirname = path.dirname(__filename);
 const isDev = process.env.NODE_ENV === 'development' || process.env.VITE_DEV_SERVER_URL;
 
 function createMainWindow() {
+  console.log('--- MAIN PROCESS STARTED (Fix Applied) ---')
   const mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,

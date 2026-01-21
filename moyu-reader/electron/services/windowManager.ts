@@ -1,5 +1,5 @@
 import { BrowserWindow } from 'electron'
-import { store } from '../ipc'
+import { store } from '../store'
 
 // 窗口管理服务
 export class WindowManager {
