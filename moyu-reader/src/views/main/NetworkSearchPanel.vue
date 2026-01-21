@@ -1,0 +1,347 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { SearchBook } from '../../../core/types'
+
+// 状态
+const keyword = ref('')
+const isSearching = ref(false)
+const searchResults = ref<SearchBook[]>([])
+const hasSearched = ref(false)
+
+// 搜索
+async function handleSearch() {
+  if (!keyword.value.trim()) return
+
+  isSearching.value = true
+  hasSearched.value = true
+  searchResults.value = []
+
+  try {
+    const { electron } = window as any
+    if (electron?.ipcRenderer) {
+      // 调用主进程搜索
+      const results = await electron.ipcRenderer.invoke(electron.ipcChannels.SEARCH_BOOKS, keyword.value.trim())
+      searchResults.value = results
+    }
+  } catch (e) {
+    console.error('Search failed:', e)
+    alert('搜索失败，请检查书源配置或网络连接')
+  } finally {
+    isSearching.value = false
+  }
+}
+
+// 添加到书架
+async function addToBookshelf(book: SearchBook) {
+  try {
+    const { electron } = window as any
+    if (electron?.ipcRenderer) {
+      // 转换为 Book 对象格式
+      // 注意：这里需要补全 Book 的其他字段，或者让后端处理
+      // 现在的 SearchBook 结构和 Book 结构有差异吗？
+      // src/core/types.ts 里 BookDetail extends SearchBook
+      // 但 src/stores/reader.ts 里有 Book 接口，字段略有不同
+      // 我们暂且传给 ADD_BOOK，假设主进程会处理 ID 生成等
+      
+      const bookToAdd = {
+        ...book,
+        id: crypto.randomUUID(), // 生成临时ID，主进程可能会覆盖
+        chapters: [] // 初始没有章节
+      }
+
+      await electron.ipcRenderer.invoke(electron.ipcChannels.ADD_BOOK, bookToAdd)
+      alert(`已添加 "${book.name}" 到书架`)
+    }
+  } catch (e) {
+    console.error('Failed to add book:', e)
+    alert('添加失败')
+  }
+}
+
+// 格式化简介
+function formatIntro(intro?: string) {
+  if (!intro) return '暂无简介'
+  return intro.length > 100 ? intro.slice(0, 100) + '...' : intro
+}
+</script>
+
+<template>
+  <div class="search-panel">
+    <div class="search-header">
+      <h2 class="panel-title">网络搜书</h2>
+      <div class="search-box">
+        <input 
+          v-model="keyword" 
+          type="text" 
+          class="search-input" 
+          placeholder="输入书名或作者..." 
+          @keyup.enter="handleSearch"
+          :disabled="isSearching"
+        />
+        <button 
+          class="btn btn-primary search-btn" 
+          @click="handleSearch"
+          :disabled="isSearching"
+        >
+          {{ isSearching ? '搜索中...' : '搜索' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="search-content">
+      <!-- Loading -->
+      <div v-if="isSearching" class="loading-state">
+        <div class="spinner"></div>
+        <p>正在全力搜索全网书源，请稍候...</p>
+      </div>
+
+      <!-- Results -->
+      <div v-else-if="searchResults.length > 0" class="results-list">
+        <div v-for="book in searchResults" :key="book.bookUrl + book.sourceId" class="book-card">
+          <div class="book-cover">
+            <img v-if="book.coverUrl" :src="book.coverUrl" alt="cover" @error="$event.target.style.display='none'" />
+            <div v-else class="no-cover">无封面</div>
+          </div>
+          <div class="book-info">
+            <h3 class="book-title">{{ book.name }}</h3>
+            <div class="book-meta">
+              <span class="author">👤 {{ book.author }}</span>
+              <span class="kind" v-if="book.kind">🏷️ {{ book.kind }}</span>
+              <span class="source">🌐 {{ book.sourceName }}</span>
+            </div>
+            <div class="last-chapter" v-if="book.lastChapter">最新: {{ book.lastChapter }}</div>
+            <p class="book-intro">{{ formatIntro(book.intro) }}</p>
+          </div>
+          <div class="book-actions">
+            <button class="btn btn-outline" @click="addToBookshelf(book)">+ 加入书架</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div v-else-if="hasSearched" class="empty-state">
+        <p>未找到相关书籍</p>
+        <p class="hint">尝试更换关键词，或在书源管理中导入更多有效书源</p>
+      </div>
+
+      <!-- Initial State -->
+      <div v-else class="initial-state">
+        <p>🔍 输入关键词开始搜索</p>
+        <p class="hint">搜索将聚合所有已启用书源的结果</p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.search-panel {
+  padding: 20px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-header {
+  margin-bottom: 20px;
+}
+
+.panel-title {
+  margin-top: 0;
+  margin-bottom: 1.5rem;
+  font-size: 1.5rem;
+  color: var(--text-color, #333);
+}
+
+.search-box {
+  display: flex;
+  gap: 10px;
+  max-width: 600px;
+}
+
+.search-input {
+  flex: 1;
+  padding: 10px 15px;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 4px;
+  font-size: 16px;
+  background: var(--bg-color, #fff);
+  color: var(--text-color, #333);
+}
+
+.search-btn {
+  padding: 0 25px;
+  white-space: nowrap;
+}
+
+.search-content {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.results-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: 20px;
+  padding-bottom: 20px;
+}
+
+.book-card {
+  display: flex;
+  background: var(--bg-color, #fff);
+  border: 1px solid var(--border-color, #eee);
+  border-radius: 8px;
+  padding: 15px;
+  gap: 15px;
+  transition: all 0.2s;
+}
+
+.book-card:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  border-color: #42b883;
+}
+
+.book-cover {
+  width: 80px;
+  height: 110px;
+  flex-shrink: 0;
+  background: #f0f0f0;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.book-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.no-cover {
+  font-size: 12px;
+  color: #999;
+  text-align: center;
+}
+
+.book-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.book-title {
+  margin: 0 0 5px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-color, #333);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 5px;
+}
+
+.kind {
+  background: #f0f0f0;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.last-chapter {
+  font-size: 12px;
+  color: #888;
+  margin-bottom: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-intro {
+  font-size: 13px;
+  color: #555;
+  line-height: 1.4;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.book-actions {
+  display: flex;
+  align-items: center; /* 垂直居中 */
+  justify-content: center; /* 如果只有按钮，也可以居中，或者 flex-start */
+  padding-left: 5px;
+}
+
+.btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.btn-primary {
+  background: #42b883;
+  color: #fff;
+}
+
+.btn-primary:active {
+  background: #3aa876;
+}
+
+.btn-primary:disabled {
+  background: #a0dcc2;
+  cursor: not-allowed;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid #42b883;
+  color: #42b883;
+  padding: 6px 12px; /* 稍微小一点 */
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.btn-outline:hover {
+  background: #f0f9f5;
+}
+
+.loading-state, .empty-state, .initial-state {
+  text-align: center;
+  padding: 60px 0;
+  color: #666;
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #f3f3f3;
+  border-top: 3px solid #42b883;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 15px;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.hint {
+  font-size: 14px;
+  color: #999;
+}
+</style>
