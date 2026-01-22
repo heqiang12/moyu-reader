@@ -461,10 +461,27 @@ export class SearchService {
           return null
         }
 
+        // 解析完整 URL
+        const resolvedBookUrl = ruleEngine.resolveUrl(source.bookSourceUrl, bookUrl)
+        
+        // 调试：记录 URL 解析
+        if (items.indexOf(item) === 0) {
+          logToFile(`[${sourceName}] URL解析示例: "${bookUrl}" => "${resolvedBookUrl}"`)
+        }
+        
+        // 过滤无效的 bookUrl（空、/、或等于书源首页）
+        if (!resolvedBookUrl || 
+            resolvedBookUrl === source.bookSourceUrl || 
+            resolvedBookUrl === source.bookSourceUrl + '/' ||
+            resolvedBookUrl.endsWith('//')) {
+          logToFile(`[${sourceName}] 过滤无效 bookUrl: ${name} - ${resolvedBookUrl}`)
+          return null
+        }
+
         return {
           name,
           author: item.author ? String(item.author).trim() : 'Unknown',
-          bookUrl: ruleEngine.resolveUrl(source.bookSourceUrl, bookUrl),
+          bookUrl: resolvedBookUrl,
           coverUrl: item.coverUrl ? ruleEngine.resolveUrl(source.bookSourceUrl, item.coverUrl) : undefined,
           intro: item.intro ? String(item.intro).trim() : undefined,
           kind: item.kind ? String(item.kind).trim() : undefined,

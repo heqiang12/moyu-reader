@@ -110,19 +110,7 @@ export class LegadoApiAdapter {
     }
   }
 
-  async get(url: string, headers?: Record<string, string>): Promise<string> {
-    try {
-      const response = await httpClient.get(url, {
-        headers: headers || {},
-        responseType: 'text',
-        timeout: 10000
-      })
-      return String(response.data)
-    } catch (e: any) {
-      console.error('[JS get error]', e.message)
-      return ''
-    }
-  }
+
 
   async post(url: string, body: string, headers?: Record<string, string>): Promise<string> {
     try {

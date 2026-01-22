@@ -1,5 +1,6 @@
 import { app, BrowserWindow, globalShortcut } from 'electron';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { registerIpcHandlers, store } from './ipc';
 import { windowManager } from './services/windowManager';
@@ -9,6 +10,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const isDev = process.env.NODE_ENV === 'development' || process.env.VITE_DEV_SERVER_URL;
+
+function getPreloadPath() {
+  const mjsPath = path.join(__dirname, 'preload.mjs');
+  // 在开发环境或生产环境检查 .mjs
+  if (fs.existsSync(mjsPath)) {
+    console.log('[Main] Using preload:', mjsPath);
+    return mjsPath;
+  }
+  console.log('[Main] Using preload:', path.join(__dirname, 'preload.js'));
+  return path.join(__dirname, 'preload.js');
+}
 
 function createMainWindow() {
   console.log('--- MAIN PROCESS STARTED (Fix Applied) ---')

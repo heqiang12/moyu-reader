@@ -24,6 +24,8 @@ const IPC_CHANNELS = {
   // 阅读进度
   GET_PROGRESS: "progress:get",
   SET_PROGRESS: "progress:set",
+  // 目录获取
+  GET_TOC: "books:get-toc",
   // 搜索
   SEARCH_BOOKS: "books:search",
   SEARCH_BOOKS_PROGRESS: "books:search-progress",
@@ -47,6 +49,7 @@ contextBridge.exposeInMainWorld("electron", {
       ipcRenderer.removeListener(channel, func);
     },
     invoke(channel, ...args) {
+      console.log(`[Preload] Invoking ${channel}`, args);
       return ipcRenderer.invoke(channel, ...args);
     }
   }

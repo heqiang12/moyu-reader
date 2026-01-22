@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, defineExpose } from 'vue'
+import { ref, onMounted, computed } from 'vue'
+
+// 定义事件
+const emit = defineEmits<{
+  (e: 'openBook', book: any): void
+  (e: 'openDetail', book: any): void
+}>()
 
 // 搜索相关
 const searchKeyword = ref('')
@@ -43,6 +49,29 @@ function handleSearch() {
   loadBookshelf()
 }
 
+// 开始阅读
+async function startReading(book: any) {
+  console.log('[Bookshelf] Start reading:', book.name)
+  
+  // 将书籍信息保存到 localStorage，供 ReaderView 读取
+  localStorage.setItem('moyu-reader-current-book', JSON.stringify(book))
+  
+  // 显示阅读窗口
+  const { electron } = window as any
+  if (electron?.ipcRenderer) {
+    electron.ipcRenderer.send(electron.ipcChannels.SHOW_READER)
+  }
+  
+  // 触发事件通知父组件
+  emit('openBook', book)
+}
+
+// 查看详情
+function showDetails(book: any) {
+  console.log('[Bookshelf] Show details:', book.name)
+  emit('openDetail', book)
+}
+
 // 暴露方法给父组件
 defineExpose({
   refreshBookshelf
@@ -74,8 +103,8 @@ defineExpose({
           <div class="book-source">{{ book.sourceName }}</div>
         </div>
         <div class="book-actions">
-          <button class="btn btn-primary">开始阅读</button>
-          <button class="btn btn-secondary">详情</button>
+          <button class="btn btn-primary" @click="startReading(book)">开始阅读</button>
+          <button class="btn btn-secondary" @click="showDetails(book)">详情</button>
         </div>
       </div>
     </div>

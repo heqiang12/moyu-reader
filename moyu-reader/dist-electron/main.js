@@ -1,6 +1,8 @@
 import electron, { ipcMain as ipcMain$1, BrowserWindow, nativeImage, Tray, Menu, app as app$1, globalShortcut } from "electron";
 import * as path from "path";
 import path__default from "path";
+import * as fs from "fs";
+import fs__default from "fs";
 import require$$0$b, { fileURLToPath } from "url";
 import process$1 from "node:process";
 import path$1 from "node:path";
@@ -34,8 +36,6 @@ import require$$1$7 from "util";
 import stream, { Readable } from "stream";
 import require$$3$4 from "http";
 import https from "https";
-import * as fs from "fs";
-import fs__default from "fs";
 import * as crypto from "crypto";
 import crypto__default from "crypto";
 import http2 from "http2";
@@ -75378,19 +75378,6 @@ class LegadoApiAdapter {
       return "";
     }
   }
-  async get(url, headers2) {
-    try {
-      const response2 = await httpClient.get(url, {
-        headers: headers2 || {},
-        responseType: "text",
-        timeout: 1e4
-      });
-      return String(response2.data);
-    } catch (e) {
-      console.error("[JS get error]", e.message);
-      return "";
-    }
-  }
   async post(url, body2, headers2) {
     try {
       const response2 = await httpClient.post(url, body2, {
@@ -75926,10 +75913,18 @@ class SearchService {
           console.log(`[${sourceName}] Filtered non-Chinese book: ${name2}`);
           return null;
         }
+        const resolvedBookUrl = ruleEngine.resolveUrl(source.bookSourceUrl, bookUrl);
+        if (items2.indexOf(item) === 0) {
+          logToFile(`[${sourceName}] URL解析示例: "${bookUrl}" => "${resolvedBookUrl}"`);
+        }
+        if (!resolvedBookUrl || resolvedBookUrl === source.bookSourceUrl || resolvedBookUrl === source.bookSourceUrl + "/" || resolvedBookUrl.endsWith("//")) {
+          logToFile(`[${sourceName}] 过滤无效 bookUrl: ${name2} - ${resolvedBookUrl}`);
+          return null;
+        }
         return {
           name: name2,
           author: item.author ? String(item.author).trim() : "Unknown",
-          bookUrl: ruleEngine.resolveUrl(source.bookSourceUrl, bookUrl),
+          bookUrl: resolvedBookUrl,
           coverUrl: item.coverUrl ? ruleEngine.resolveUrl(source.bookSourceUrl, item.coverUrl) : void 0,
           intro: item.intro ? String(item.intro).trim() : void 0,
           kind: item.kind ? String(item.kind).trim() : void 0,
@@ -75986,6 +75981,82 @@ class SearchService {
   }
 }
 const searchService = new SearchService();
+class TocService {
+  /**
+   * 获取书籍目录
+   * @param bookUrl 书籍详情页 URL
+   * @param source 书源
+   * @returns 章节列表
+   */
+  async fetchToc(bookUrl, source) {
+    try {
+      console.log(`[TocService] Fetching TOC for ${bookUrl}`);
+      const response2 = await httpClient.get(bookUrl, {
+        responseType: "arraybuffer",
+        timeout: 1e4
+      });
+      const content = this.decodeResponse(response2);
+      const tocRule = source.ruleToc;
+      if (!tocRule || !tocRule.chapterList) {
+        throw new Error("书源缺少目录规则");
+      }
+      const chapterItems = ruleEngine.parseList(
+        content,
+        tocRule.chapterList,
+        {
+          name: tocRule.chapterName,
+          url: tocRule.chapterUrl
+        }
+      );
+      console.log(`[TocService] Parsed ${chapterItems.length} chapters`);
+      const chapters = chapterItems.map((item, index2) => ({
+        title: item.name || `第 ${index2 + 1} 章`,
+        url: ruleEngine.resolveUrl(source.bookSourceUrl, item.url),
+        index: index2
+      }));
+      return chapters;
+    } catch (e) {
+      console.error("[TocService] Failed to fetch TOC:", e);
+      throw new Error(`获取目录失败: ${e.message}`);
+    }
+  }
+  /**
+   * 解码响应数据 (支持 GBK)
+   */
+  decodeResponse(response2) {
+    const buffer = response2.data;
+    const headers2 = response2.headers;
+    let charset = "utf-8";
+    const contentType = headers2["content-type"] || headers2["Content-Type"];
+    if (contentType && typeof contentType === "string") {
+      const match = contentType.match(/charset=([\w-]+)/i);
+      if (match) {
+        charset = match[1];
+      }
+    }
+    if (charset.toLowerCase() === "utf-8" || !charset) {
+      try {
+        const textDecoder = new TextDecoder("utf-8");
+        const prefix = textDecoder.decode(new Uint8Array(buffer.slice(0, 1024)));
+        const metaMatch = prefix.match(/charset=["']?([\w-]+)/i);
+        if (metaMatch) {
+          const detected = metaMatch[1];
+          if (detected.toLowerCase() !== "utf-8") {
+            charset = detected;
+          }
+        }
+      } catch (e) {
+      }
+    }
+    try {
+      const decoder = new TextDecoder(charset);
+      return decoder.decode(new Uint8Array(buffer));
+    } catch (e) {
+      return new TextDecoder("utf-8").decode(new Uint8Array(buffer));
+    }
+  }
+}
+const tocService = new TocService();
 console.log("IPC Module loaded. SearchService:", searchService);
 const IPC_CHANNELS = {
   // 窗口控制
@@ -76011,6 +76082,8 @@ const IPC_CHANNELS = {
   // 阅读进度
   GET_PROGRESS: "progress:get",
   SET_PROGRESS: "progress:set",
+  // 目录获取
+  GET_TOC: "books:get-toc",
   // 搜索
   SEARCH_BOOKS: "books:search",
   SEARCH_BOOKS_PROGRESS: "books:search-progress",
@@ -76020,13 +76093,8 @@ const IPC_CHANNELS = {
 };
 function registerIpcHandlers() {
   ipcMain$1.on(IPC_CHANNELS.SHOW_READER, () => {
-    const readerWindow = BrowserWindow.getAllWindows().find(
-      (win) => win.getTitle() === "摸鱼阅读器"
-    );
-    if (readerWindow) {
-      readerWindow.show();
-      readerWindow.setOpacity(1);
-    }
+    console.log("[IPC] SHOW_READER received");
+    windowManager.showReaderWindow();
   });
   ipcMain$1.on(IPC_CHANNELS.HIDE_READER, () => {
     windowManager.hideReaderWindow();
@@ -76135,6 +76203,40 @@ function registerIpcHandlers() {
     progress[bookId] = { chapterIndex, pageIndex };
     store.set("readingProgress", progress);
     return progress[bookId];
+  });
+  ipcMain$1.handle(IPC_CHANNELS.GET_TOC, async (_, params) => {
+    console.log("[IPC] GET_TOC called with params:", params, typeof params);
+    try {
+      let args = params;
+      if (typeof params === "string") {
+        try {
+          args = JSON.parse(params);
+        } catch (e) {
+          throw new Error(`参数解析失败: ${params}`);
+        }
+      }
+      if (!args || typeof args !== "object") {
+        throw new Error(`无效的参数: ${JSON.stringify(args)}`);
+      }
+      const { bookUrl, sourceId } = args;
+      if (!bookUrl) {
+        throw new Error("缺少 bookUrl 参数");
+      }
+      if (!sourceId) {
+        throw new Error("缺少 sourceId 参数");
+      }
+      const sources = store.get("sources", []);
+      const source = sources.find((s) => s.bookSourceUrl === sourceId);
+      if (!source) {
+        throw new Error(`未找到对应书源: ${sourceId}`);
+      }
+      console.log(`[IPC] GET_TOC: 找到书源 ${source.bookSourceName}`);
+      const chapters = await tocService.fetchToc(bookUrl, source);
+      return { success: true, chapters };
+    } catch (e) {
+      console.error("[IPC] GET_TOC error:", e);
+      return { success: false, error: e.message || String(e) };
+    }
   });
   ipcMain$1.handle(IPC_CHANNELS.SEARCH_BOOKS, async (event, keyword2) => {
     const sources = store.get("sources", []);

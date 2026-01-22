@@ -1,6 +1,7 @@
 import { ipcMain, BrowserWindow } from 'electron'
 import { windowManager } from '../services/windowManager'
 import { searchService as bookSearchService } from '../services/searchService'
+import { tocService } from '../services/tocService'
 import { store } from '../store'
 
 console.log('IPC Module loaded. SearchService:', bookSearchService)
@@ -38,6 +39,9 @@ export const IPC_CHANNELS = {
   GET_PROGRESS: 'progress:get',
   SET_PROGRESS: 'progress:set',
   
+  // 目录获取
+  GET_TOC: 'books:get-toc',
+  
   // 搜索
   SEARCH_BOOKS: 'books:search',
   SEARCH_BOOKS_PROGRESS: 'books:search-progress', // 流式搜索结果
@@ -48,13 +52,8 @@ export const IPC_CHANNELS = {
 export function registerIpcHandlers() {
   // 窗口控制
   ipcMain.on(IPC_CHANNELS.SHOW_READER, () => {
-    const readerWindow = BrowserWindow.getAllWindows().find(
-      (win) => win.getTitle() === '摸鱼阅读器'
-    )
-    if (readerWindow) {
-      readerWindow.show()
-      readerWindow.setOpacity(1)
-    }
+    console.log('[IPC] SHOW_READER received')
+    windowManager.showReaderWindow()
   })
 
   ipcMain.on(IPC_CHANNELS.HIDE_READER, () => {
@@ -190,6 +189,51 @@ export function registerIpcHandlers() {
     progress[bookId] = { chapterIndex, pageIndex }
     store.set('readingProgress', progress)
     return progress[bookId]
+  })
+
+  // 获取目录
+  ipcMain.handle(IPC_CHANNELS.GET_TOC, async (_, params) => {
+    console.log('[IPC] GET_TOC called with params:', params, typeof params)
+    try {
+      let args = params
+      // 如果是字符串，尝试解析
+      if (typeof params === 'string') {
+        try {
+          args = JSON.parse(params)
+        } catch (e) {
+          throw new Error(`参数解析失败: ${params}`)
+        }
+      }
+
+      // 参数校验
+      if (!args || typeof args !== 'object') {
+        throw new Error(`无效的参数: ${JSON.stringify(args)}`)
+      }
+      
+      const { bookUrl, sourceId } = args
+      
+      if (!bookUrl) {
+        throw new Error('缺少 bookUrl 参数')
+      }
+      if (!sourceId) {
+        throw new Error('缺少 sourceId 参数')
+      }
+      
+      const sources = store.get('sources', []) as any[]
+      const source = sources.find((s: any) => s.bookSourceUrl === sourceId)
+      
+      if (!source) {
+        throw new Error(`未找到对应书源: ${sourceId}`)
+      }
+      
+      console.log(`[IPC] GET_TOC: 找到书源 ${source.bookSourceName}`)
+      
+      const chapters = await tocService.fetchToc(bookUrl, source)
+      return { success: true, chapters }
+    } catch (e: any) {
+      console.error('[IPC] GET_TOC error:', e)
+      return { success: false, error: e.message || String(e) }
+    }
   })
 
   // 网络搜书 - 流式返回结果

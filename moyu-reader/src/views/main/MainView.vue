@@ -5,12 +5,17 @@ import { useReaderStore } from '../../stores/reader'
 import SourcesPanel from './SourcesPanel.vue'
 import BookshelfPanel from './BookshelfPanel.vue'
 import NetworkSearchPanel from './NetworkSearchPanel.vue'
+import BookDetailPanel from './BookDetailPanel.vue'
 
 const settingsStore = useSettingsStore()
 const readerStore = useReaderStore()
 
 // 标签页
 const activeTab = ref('bookshelf') // 默认显示书架
+
+// 书籍详情
+const selectedBook = ref<any>(null)
+const showDetail = ref(false)
 
 // 书架组件引用（用于刷新）
 const bookshelfPanelRef = ref<InstanceType<typeof BookshelfPanel> | null>(null)
@@ -100,6 +105,18 @@ watch(activeTab, async (newTab) => {
     bookshelfPanelRef.value.refreshBookshelf()
   }
 })
+
+// 打开书籍详情
+function openBookDetail(book: any) {
+  selectedBook.value = book
+  showDetail.value = true
+}
+
+// 关闭书籍详情
+function closeBookDetail() {
+  showDetail.value = false
+  selectedBook.value = null
+}
 
 // 页面加载时初始化设置
 onMounted(async () => {
@@ -241,7 +258,17 @@ onMounted(async () => {
 
       <!-- 书架 -->
       <div v-show="activeTab === 'bookshelf'">
-        <BookshelfPanel ref="bookshelfPanelRef" />
+        <BookDetailPanel 
+          v-if="showDetail && selectedBook" 
+          :book="selectedBook"
+          @close="closeBookDetail"
+          @startReading="closeBookDetail"
+        />
+        <BookshelfPanel 
+          v-else
+          ref="bookshelfPanelRef" 
+          @openDetail="openBookDetail"
+        />
       </div>
 
       <!-- 书源 -->

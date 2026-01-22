@@ -56,18 +56,40 @@ onMounted(async () => {
           chapters: savedBook.chapters || [],
         })
 
-        // 检查是否要跳转到特定章节
-        const jumpToChapter = localStorage.getItem('moyu-reader-jump-to-chapter')
-        if (jumpToChapter) {
-          const chapterIndex = parseInt(jumpToChapter, 10)
-          if (!isNaN(chapterIndex)) {
-            await readerStore.loadChapter(chapterIndex)
-            localStorage.removeItem('moyu-reader-jump-to-chapter')
-          } else {
-            await readerStore.loadChapter(0)
-          }
+        // 检查是否有章节数据
+        if (!savedBook.chapters || savedBook.chapters.length === 0) {
+          // 暂无章节数据，显示提示内容
+          console.log('[ReaderView] 书籍无章节数据，显示提示内容')
+          readerStore.chapterContent = `《${savedBook.name}》\n\n` +
+            `作者：${savedBook.author || '未知'}\n\n` +
+            `来源：${savedBook.sourceName || savedBook.sourceId}\n\n` +
+            `---\n\n` +
+            `该书籍尚未获取章节列表。\n\n` +
+            `功能开发中：需要先获取目录才能阅读正文内容。\n\n` +
+            `您可以在书籍详情页点击"获取目录"来加载章节列表。`
+          readerStore.splitContent(80)
         } else {
-          await readerStore.loadChapter(0)
+          // 有章节数据，尝试恢复阅读进度
+          const jumpToChapter = localStorage.getItem('moyu-reader-jump-to-chapter')
+          if (jumpToChapter) {
+            // 有指定章节，直接跳转
+            const chapterIndex = parseInt(jumpToChapter, 10)
+            if (!isNaN(chapterIndex)) {
+              await readerStore.loadChapter(chapterIndex)
+              localStorage.removeItem('moyu-reader-jump-to-chapter')
+            } else {
+              await readerStore.loadChapter(0)
+            }
+          } else {
+            // 无指定章节，恢复上次进度
+            console.log('[ReaderView] 恢复上次阅读进度')
+            await readerStore.restoreProgress()
+            
+            // 如果没有保存的进度，加载第一章
+            if (readerStore.currentChapterIndex === 0 && readerStore.currentLineIndex === 0) {
+              await readerStore.loadChapter(0)
+            }
+          }
         }
       }
     } catch (e) {
