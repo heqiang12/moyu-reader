@@ -1,0 +1,25 @@
+=== Legado Rule Parsing Debug ===
+
+HTML length: 16553
+
+List items found: 20
+
+--- First Item HTML (500 chars) ---
+
+	<a class="cover" href="https://www.shenhuazhihou.com/book/120522/">
+		<img class="thumbnail" src="https://www.shenhuazhihou.com/d/file/book/55499d32a9fc6edf76d582ea50ce1b41.jpg" data-src="" width="120px" height="160px" alt="横推武道：开局获得龙象般若功">
+	</a>
+	<div class="caption">
+		<h4 class="name">
+			<a href="https://www.shenhuazhihou.com/book/120522/" title="横推武道：开局获得龙象般若功">横推武道：开局获得龙象般若功</a>
+		</h4>
+		<div class="author">林城小郎君</div>
+		<div class="intro">【极道爽文，万订佳作，高订三万，值得一读！】 王朝末年，奸人当道，妖魔乱世。 秦政携一卷功德卷
+---
+
+--- Parsing Results ---
+name: "横推武道：开局获得龙象般若功" (rule: h4@a@text)
+author: "林城小郎君" (rule: .author@text)
+bookUrl: "https://www.shenhuazhihou.com/book/120522/" (rule: a.0@href)
+coverUrl: "https://www.shenhuazhihou.com/d/file/book/55499d32a9fc6edf76d582ea50ce1b41.jpg" (rule: img@src)
+intro: "【极道爽文，万订佳作，高订三万，值得一读！】 王朝末年，奸人当道，妖魔乱世。 秦政携一卷功德卷轴穿越而来，斩杀罪孽缠身之辈，就能获得功德，提升武功。 【发现武功龙象般若功，可提升，需功德一两，是否提升？】 【发…" (rule: .intro@text)

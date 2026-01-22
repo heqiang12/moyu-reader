@@ -1,0 +1,18 @@
+{
+  "bookSourceGroup": "测试书源",
+  "bookSourceName": "神话之后（修复后）",
+  "bookSourceType": 0,
+  "bookSourceUrl": "https://www.shenhuazhihou.com",
+  "enabled": true,
+  "baseUrl": "https://www.shenhuazhihou.com",
+  "ruleSearch": {
+    "searchUrl": "https://www.shenhuazhihou.com/e/search/index.php,{\"method\":\"POST\",\"headers\":{\"Content-Type\":\"application/x-www-form-urlencoded\"},\"body\":\"tbname=bookname&show=title,writer&tempid=1&keyboard={{key}}\"}",
+    "bookList": "需要手动确定"
+  },
+  "ruleBookInfo": {
+    "name": "需要手动确定",
+    "author": "需要手动确定",
+    "intro": "需要手动确定",
+    "coverUrl": "需要手动确定"
+  }
+}

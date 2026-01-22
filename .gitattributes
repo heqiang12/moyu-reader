@@ -1,0 +1,13 @@
+# 自动检测文本文件并进行规范化（仓库中存储为 LF，检出时根据 OS 自动转换）
+* text=auto
+
+# 强制特定文件类型的换行符
+*.ts text
+*.tsx text
+*.vue text
+*.json text
+*.md text
+*.js text
+*.css text
+*.scss text
+*.html text

@@ -1,0 +1,33 @@
+{
+  "bookSourceGroup": "测试书源",
+  "bookSourceName": "神话之后（测试）",
+  "bookSourceType": 0,
+  "bookSourceUrl": "https://www.shenhuazhihou.com",
+  "enabled": true,
+  "baseUrl": "https://www.shenhuazhihou.com",
+  "ruleSearch": {
+    "searchUrl": "https://www.shenhuazhihou.com/e/search/index.php",
+    "bookList": ".book-coverlist",
+    "name": "h4@a@text",
+    "author": ".author@text",
+    "bookUrl": "a.0@href",
+    "coverUrl": "img@src",
+    "intro": ".intro@text",
+    "kind": ".kind@text",
+    "lastChapter": ".zxzj@p@a@text"
+  },
+  "ruleBookInfo": {
+    "name": "h1@text",
+    "author": ".book-info .author@text",
+    "intro": ".book-intro@text",
+    "coverUrl": ".book-cover img@src"
+  },
+  "ruleToc": {
+    "chapterList": "#chapterlist li",
+    "chapterName": "a@text",
+    "chapterUrl": "a@href"
+  },
+  "ruleContent": {
+    "content": "#content@text"
+  }
+}

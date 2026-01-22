@@ -1,0 +1,31 @@
+{
+  "bookSourceGroup": "测试书源",
+  "bookSourceName": "神话之后（验证通过）",
+  "bookSourceType": 0,
+  "bookSourceUrl": "https://www.shenhuazhihou.com",
+  "enabled": true,
+  "baseUrl": "https://www.shenhuazhihou.com",
+  "ruleSearch": {
+    "searchUrl": "https://www.shenhuazhihou.com/e/search/index.php,{\"method\":\"POST\",\"headers\":{\"Content-Type\":\"application/x-www-form-urlencoded\"},\"body\":\"tbname=bookname&show=title,writer&tempid=1&keyboard={{key}}\"}",
+    "bookList": ".book-coverlist a",
+    "name": ".name@text || h4.name a@text",
+    "author": ".author@text",
+    "bookUrl": ".cover@href",
+    "coverUrl": ".thumbnail img@src",
+    "intro": ".intro@text"
+  },
+  "ruleBookInfo": {
+    "name": "h1@text",
+    "author": ".book-info .author@text",
+    "intro": ".book-intro@text",
+    "coverUrl": ".book-cover img@src"
+  },
+  "ruleToc": {
+    "chapterList": "#chapterlist li",
+    "chapterName": "a@text",
+    "chapterUrl": "a@href"
+  },
+  "ruleContent": {
+    "content": "#content@text"
+  }
+}
