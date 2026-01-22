@@ -4,6 +4,7 @@ import { jsonPathParser } from './jsonpath'
 import { regexParser } from './regex'
 import { httpClient } from '../http'
 import { XMLSerializer } from 'xmldom'
+import * as cheerio from 'cheerio'
 
 // 规则类型枚举
 export enum RuleType {
@@ -54,8 +55,8 @@ export class RuleEngine {
   detectRuleType(rule: string): RuleType {
     if (!rule) return RuleType.CSS
 
-    // 检测 XPath: 以 // 开头或包含节点名和@
-    if (/^\/\/|\/|[a-z]+@[a-z]/i.test(rule)) {
+    // 检测 XPath: 必须以 / 或 // 开头
+    if (/^\/|^[^a-zA-Z]*\/\/.*/.test(rule)) {
       return RuleType.XPATH
     }
 
@@ -70,7 +71,7 @@ export class RuleEngine {
       return RuleType.REGEX
     }
 
-    // 默认为 CSS 选择器
+    // 默认为 CSS 选择器 (包括 Legado 格式如 .name@text, a@href)
     return RuleType.CSS
   }
 
@@ -138,6 +139,11 @@ export class RuleEngine {
    * 解析 CSS 规则
    */
   private parseCss(content: string, rule: string, options: RuleParseOptions): string {
+    // 检测 Legado 格式规则 (包含 @ 符号)
+    if (rule.includes('@')) {
+      return cssParser.parseLegadoRule(content, rule)
+    }
+    
     if (options.attr) {
       return cssParser.parseAttr(content, rule, options.attr)
     }
@@ -271,7 +277,10 @@ export class RuleEngine {
 
       // 根据列表类型获取单项内容
       if (listType === RuleType.CSS) {
-        itemContent = (item as any).toString()
+        // 使用 cheerio 获取元素的外部 HTML (包括自身标签)
+        const $ = cheerio.load('<root></root>')
+        $('root').append(item)
+        itemContent = $('root').html() || ''
       } else if (listType === RuleType.XPATH) {
         const serializer = new XMLSerializer()
         itemContent = serializer.serializeToString(item)

@@ -103,8 +103,15 @@ export class CssParser {
   parseList(html: string, rule: string): cheerio.Cheerio<any> {
     if (!rule || !html) return cheerio.load('')('')
 
+    // 规范化 CSS 选择器
+    // 处理 Legado 格式: "class.xxx" -> ".xxx"
+    let normalizedRule = rule
+    if (/^class\.[a-zA-Z0-9_-]/.test(rule)) {
+      normalizedRule = '.' + rule.substring(6)
+    }
+
     const $ = cheerio.load(html)
-    return $(rule)
+    return $(normalizedRule)
   }
 
   /**
@@ -140,6 +147,108 @@ export class CssParser {
     }
 
     return text
+  }
+
+  /**
+   * 解析 Legado 格式的规则
+   * 支持格式: selector@text, selector@attr, selector.index@attr
+   * 支持或运算: rule1 || rule2 || rule3
+   * @param html HTML 字符串
+   * @param rule Legado 规则字符串
+   * @returns 解析结果
+   */
+  parseLegadoRule(html: string, rule: string): string {
+    if (!rule || !html) return ''
+
+    // 处理或运算符: || (例如: .name@text || h4.name a@text)
+    const orRules = rule.split('||').map(r => r.trim())
+
+    // 尝试每个规则，返回第一个非空结果
+    for (const orRule of orRules) {
+      const result = this.parseSingleLegadoRule(html, orRule)
+      if (result) {
+        return result
+      }
+    }
+
+    return ''
+  }
+
+  /**
+   * 解析单个 Legado 规则（不含 || 运算符）
+   */
+  private parseSingleLegadoRule(html: string, rule: string): string {
+    if (!rule || !html) return ''
+
+    // 解析规则: selector@attr 或 selector.N@attr
+    // 例如: .author@text, a.0@href, img@src, h4@a@text
+
+    // 处理链式规则 (如 h4@a@text -> 先取 h4, 再取 a, 再取 text)
+    const parts = rule.split('@')
+
+    if (parts.length < 2) {
+      // 没有 @, 直接当作选择器取 text
+      return this.parseFirstText(html, rule)
+    }
+
+    const $ = cheerio.load(html)
+    let selector = parts[0]
+
+    // 规范化选择器: "class.xxx" -> ".xxx"
+    if (/^class\.[a-zA-Z0-9_-]/.test(selector)) {
+      selector = '.' + selector.substring(6)
+    }
+
+    const attrOrChain = parts.slice(1)
+
+    // 处理 selector.N 格式 (取第 N 个元素)
+    const indexMatch = selector.match(/^(.+?)\.(\d+)$/)
+    let element: cheerio.Cheerio<any>
+
+    if (indexMatch) {
+      selector = indexMatch[1]
+      const index = parseInt(indexMatch[2], 10)
+      element = $(selector).eq(index)
+    } else {
+      element = $(selector).first()
+    }
+
+    if (element.length === 0) return ''
+
+    // 处理属性链
+    for (let i = 0; i < attrOrChain.length; i++) {
+      const attr = attrOrChain[i].toLowerCase()
+
+      if (attr === 'text') {
+        return element.text().trim()
+      } else if (attr === 'html') {
+        return element.html() || ''
+      } else if (attr === 'textNodes') {
+        // 获取直接文本节点
+        return element.contents().filter(function() {
+          return this.type === 'text'
+        }).text().trim()
+      } else {
+        // 可能是属性名，也可能是子选择器
+        const attrValue = element.attr(attr)
+        if (attrValue) {
+          return attrValue
+        }
+
+        // 尝试作为子选择器
+        const child = element.find(attr).first()
+        if (child.length > 0) {
+          element = child
+          // 如果是最后一个且不是特殊值，取 text
+          if (i === attrOrChain.length - 1) {
+            return child.text().trim()
+          }
+        }
+      }
+    }
+
+    // 默认返回 text
+    return element.text().trim()
   }
 }
 

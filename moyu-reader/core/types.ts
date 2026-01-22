@@ -10,9 +10,13 @@ export interface BookSource {
 
   // 基础URL
   baseUrl?: string
+  
+  // 搜索URL (Legado 格式通常在这里)
+  searchUrl?: string
 
   // 搜索规则
   ruleSearch: SearchRule
+
 
   // 目录规则
   ruleBookInfo: BookInfoRule

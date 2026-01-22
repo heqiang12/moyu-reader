@@ -32,6 +32,8 @@ const IPC_CHANNELS = {
 
   // 搜索
   SEARCH_BOOKS: "books:search",
+  SEARCH_BOOKS_PROGRESS: "books:search-progress",
+  SEARCH_BOOKS_COMPLETE: "books:search-complete",
 };
 
 // 暴露给渲染进程的 API

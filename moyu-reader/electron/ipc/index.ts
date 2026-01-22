@@ -40,6 +40,8 @@ export const IPC_CHANNELS = {
   
   // 搜索
   SEARCH_BOOKS: 'books:search',
+  SEARCH_BOOKS_PROGRESS: 'books:search-progress', // 流式搜索结果
+  SEARCH_BOOKS_COMPLETE: 'books:search-complete', // 搜索完成信号
 }
 
 // 注册 IPC 处理器
@@ -190,9 +192,56 @@ export function registerIpcHandlers() {
     return progress[bookId]
   })
 
-  // 网络搜书
-  ipcMain.handle(IPC_CHANNELS.SEARCH_BOOKS, async (_, keyword: string) => {
+  // 网络搜书 - 流式返回结果
+  ipcMain.handle(IPC_CHANNELS.SEARCH_BOOKS, async (event: any, keyword: string) => {
     const sources = store.get('sources', []) as any[]
-    return await bookSearchService.search(keyword, sources)
+
+    console.log('SEARCH_BOOKS invoked, sources:', sources.length, 'keyword:', keyword)
+
+    // 使用回调函数流式返回结果
+    const onProgress = (results: any[]) => {
+      // 每次发送前检查 webContents 是否有效
+      try {
+        if (event.sender && !event.sender.isDestroyed?.()) {
+          event.sender.send(IPC_CHANNELS.SEARCH_BOOKS_PROGRESS, results)
+          console.log('[SEARCH] Progress sent:', results.length, 'books')
+        } else {
+          console.log('[SEARCH] WebContents destroyed, skipping progress update')
+        }
+      } catch (e) {
+        console.error('[SEARCH] Error sending progress:', e)
+      }
+    }
+
+    try {
+      const allResults = await bookSearchService.searchWithProgress(keyword, sources, onProgress)
+
+      // 发送完成信号前再次检查
+      try {
+        if (event.sender && !event.sender.isDestroyed?.()) {
+          event.sender.send(IPC_CHANNELS.SEARCH_BOOKS_COMPLETE, allResults.length)
+          console.log('[SEARCH] Completed, sent total results:', allResults.length)
+        } else {
+          console.log('[SEARCH] WebContents destroyed, skipping complete signal')
+        }
+      } catch (e) {
+        console.error('[SEARCH] Error sending complete:', e)
+      }
+
+      return allResults
+    } catch (e: any) {
+      console.error('SEARCH_BOOKS error:', e)
+
+      // 发送错误信号前检查
+      try {
+        if (event.sender && !event.sender.isDestroyed?.()) {
+          event.sender.send(IPC_CHANNELS.SEARCH_BOOKS_COMPLETE, 0)
+        }
+      } catch (err) {
+        console.error('[SEARCH] Error sending error complete:', err)
+      }
+
+      return []
+    }
   })
 }

@@ -1,11 +1,12 @@
 import electron, { ipcMain as ipcMain$1, BrowserWindow, nativeImage, Tray, Menu, app as app$1, globalShortcut } from "electron";
-import path$1 from "path";
+import * as path from "path";
+import path__default from "path";
 import require$$0$b, { fileURLToPath } from "url";
 import process$1 from "node:process";
-import path from "node:path";
+import path$1 from "node:path";
 import require$$0$7, { promisify, isDeepStrictEqual } from "node:util";
-import fs from "node:fs";
-import crypto from "node:crypto";
+import fs$1 from "node:fs";
+import crypto$1 from "node:crypto";
 import require$$0$3 from "node:assert";
 import os from "node:os";
 import require$$6$2 from "node:events";
@@ -27,15 +28,18 @@ import require$$1$5 from "node:console";
 import require$$0$a from "node:fs/promises";
 import require$$2$6 from "node:timers";
 import require$$1$6 from "node:dns";
-import vm from "vm";
+import * as vm from "vm";
+import vm__default from "vm";
 import require$$1$7 from "util";
 import stream, { Readable } from "stream";
 import require$$3$4 from "http";
-import require$$4$3 from "https";
-import require$$6$3 from "fs";
-import require$$8$1 from "crypto";
+import https from "https";
+import * as fs from "fs";
+import fs__default from "fs";
+import * as crypto from "crypto";
+import crypto__default from "crypto";
 import http2 from "http2";
-import require$$4$4 from "assert";
+import require$$4$3 from "assert";
 import require$$1$8 from "tty";
 import require$$0$c from "os";
 import zlib from "zlib";
@@ -257,36 +261,36 @@ const homedir = os.homedir();
 const tmpdir = os.tmpdir();
 const { env } = process$1;
 const macos = (name2) => {
-  const library = path.join(homedir, "Library");
+  const library = path$1.join(homedir, "Library");
   return {
-    data: path.join(library, "Application Support", name2),
-    config: path.join(library, "Preferences", name2),
-    cache: path.join(library, "Caches", name2),
-    log: path.join(library, "Logs", name2),
-    temp: path.join(tmpdir, name2)
+    data: path$1.join(library, "Application Support", name2),
+    config: path$1.join(library, "Preferences", name2),
+    cache: path$1.join(library, "Caches", name2),
+    log: path$1.join(library, "Logs", name2),
+    temp: path$1.join(tmpdir, name2)
   };
 };
 const windows = (name2) => {
-  const appData = env.APPDATA || path.join(homedir, "AppData", "Roaming");
-  const localAppData = env.LOCALAPPDATA || path.join(homedir, "AppData", "Local");
+  const appData = env.APPDATA || path$1.join(homedir, "AppData", "Roaming");
+  const localAppData = env.LOCALAPPDATA || path$1.join(homedir, "AppData", "Local");
   return {
     // Data/config/cache/log are invented by me as Windows isn't opinionated about this
-    data: path.join(localAppData, name2, "Data"),
-    config: path.join(appData, name2, "Config"),
-    cache: path.join(localAppData, name2, "Cache"),
-    log: path.join(localAppData, name2, "Log"),
-    temp: path.join(tmpdir, name2)
+    data: path$1.join(localAppData, name2, "Data"),
+    config: path$1.join(appData, name2, "Config"),
+    cache: path$1.join(localAppData, name2, "Cache"),
+    log: path$1.join(localAppData, name2, "Log"),
+    temp: path$1.join(tmpdir, name2)
   };
 };
 const linux = (name2) => {
-  const username = path.basename(homedir);
+  const username = path$1.basename(homedir);
   return {
-    data: path.join(env.XDG_DATA_HOME || path.join(homedir, ".local", "share"), name2),
-    config: path.join(env.XDG_CONFIG_HOME || path.join(homedir, ".config"), name2),
-    cache: path.join(env.XDG_CACHE_HOME || path.join(homedir, ".cache"), name2),
+    data: path$1.join(env.XDG_DATA_HOME || path$1.join(homedir, ".local", "share"), name2),
+    config: path$1.join(env.XDG_CONFIG_HOME || path$1.join(homedir, ".config"), name2),
+    cache: path$1.join(env.XDG_CACHE_HOME || path$1.join(homedir, ".cache"), name2),
     // https://wiki.debian.org/XDGBaseDirectorySpecification#state
-    log: path.join(env.XDG_STATE_HOME || path.join(homedir, ".local", "state"), name2),
-    temp: path.join(tmpdir, username, name2)
+    log: path$1.join(env.XDG_STATE_HOME || path$1.join(homedir, ".local", "state"), name2),
+    temp: path$1.join(tmpdir, username, name2)
   };
 };
 function envPaths(name2, { suffix = "nodejs" } = {}) {
@@ -408,44 +412,44 @@ const RETRYIFY_OPTIONS = {
 const FS = {
   attempt: {
     /* ASYNC */
-    chmod: attemptifyAsync(promisify(fs.chmod), ATTEMPTIFY_CHANGE_ERROR_OPTIONS),
-    chown: attemptifyAsync(promisify(fs.chown), ATTEMPTIFY_CHANGE_ERROR_OPTIONS),
-    close: attemptifyAsync(promisify(fs.close), ATTEMPTIFY_NOOP_OPTIONS),
-    fsync: attemptifyAsync(promisify(fs.fsync), ATTEMPTIFY_NOOP_OPTIONS),
-    mkdir: attemptifyAsync(promisify(fs.mkdir), ATTEMPTIFY_NOOP_OPTIONS),
-    realpath: attemptifyAsync(promisify(fs.realpath), ATTEMPTIFY_NOOP_OPTIONS),
-    stat: attemptifyAsync(promisify(fs.stat), ATTEMPTIFY_NOOP_OPTIONS),
-    unlink: attemptifyAsync(promisify(fs.unlink), ATTEMPTIFY_NOOP_OPTIONS),
+    chmod: attemptifyAsync(promisify(fs$1.chmod), ATTEMPTIFY_CHANGE_ERROR_OPTIONS),
+    chown: attemptifyAsync(promisify(fs$1.chown), ATTEMPTIFY_CHANGE_ERROR_OPTIONS),
+    close: attemptifyAsync(promisify(fs$1.close), ATTEMPTIFY_NOOP_OPTIONS),
+    fsync: attemptifyAsync(promisify(fs$1.fsync), ATTEMPTIFY_NOOP_OPTIONS),
+    mkdir: attemptifyAsync(promisify(fs$1.mkdir), ATTEMPTIFY_NOOP_OPTIONS),
+    realpath: attemptifyAsync(promisify(fs$1.realpath), ATTEMPTIFY_NOOP_OPTIONS),
+    stat: attemptifyAsync(promisify(fs$1.stat), ATTEMPTIFY_NOOP_OPTIONS),
+    unlink: attemptifyAsync(promisify(fs$1.unlink), ATTEMPTIFY_NOOP_OPTIONS),
     /* SYNC */
-    chmodSync: attemptifySync(fs.chmodSync, ATTEMPTIFY_CHANGE_ERROR_OPTIONS),
-    chownSync: attemptifySync(fs.chownSync, ATTEMPTIFY_CHANGE_ERROR_OPTIONS),
-    closeSync: attemptifySync(fs.closeSync, ATTEMPTIFY_NOOP_OPTIONS),
-    existsSync: attemptifySync(fs.existsSync, ATTEMPTIFY_NOOP_OPTIONS),
-    fsyncSync: attemptifySync(fs.fsync, ATTEMPTIFY_NOOP_OPTIONS),
-    mkdirSync: attemptifySync(fs.mkdirSync, ATTEMPTIFY_NOOP_OPTIONS),
-    realpathSync: attemptifySync(fs.realpathSync, ATTEMPTIFY_NOOP_OPTIONS),
-    statSync: attemptifySync(fs.statSync, ATTEMPTIFY_NOOP_OPTIONS),
-    unlinkSync: attemptifySync(fs.unlinkSync, ATTEMPTIFY_NOOP_OPTIONS)
+    chmodSync: attemptifySync(fs$1.chmodSync, ATTEMPTIFY_CHANGE_ERROR_OPTIONS),
+    chownSync: attemptifySync(fs$1.chownSync, ATTEMPTIFY_CHANGE_ERROR_OPTIONS),
+    closeSync: attemptifySync(fs$1.closeSync, ATTEMPTIFY_NOOP_OPTIONS),
+    existsSync: attemptifySync(fs$1.existsSync, ATTEMPTIFY_NOOP_OPTIONS),
+    fsyncSync: attemptifySync(fs$1.fsync, ATTEMPTIFY_NOOP_OPTIONS),
+    mkdirSync: attemptifySync(fs$1.mkdirSync, ATTEMPTIFY_NOOP_OPTIONS),
+    realpathSync: attemptifySync(fs$1.realpathSync, ATTEMPTIFY_NOOP_OPTIONS),
+    statSync: attemptifySync(fs$1.statSync, ATTEMPTIFY_NOOP_OPTIONS),
+    unlinkSync: attemptifySync(fs$1.unlinkSync, ATTEMPTIFY_NOOP_OPTIONS)
   },
   retry: {
     /* ASYNC */
-    close: retryifyAsync(promisify(fs.close), RETRYIFY_OPTIONS),
-    fsync: retryifyAsync(promisify(fs.fsync), RETRYIFY_OPTIONS),
-    open: retryifyAsync(promisify(fs.open), RETRYIFY_OPTIONS),
-    readFile: retryifyAsync(promisify(fs.readFile), RETRYIFY_OPTIONS),
-    rename: retryifyAsync(promisify(fs.rename), RETRYIFY_OPTIONS),
-    stat: retryifyAsync(promisify(fs.stat), RETRYIFY_OPTIONS),
-    write: retryifyAsync(promisify(fs.write), RETRYIFY_OPTIONS),
-    writeFile: retryifyAsync(promisify(fs.writeFile), RETRYIFY_OPTIONS),
+    close: retryifyAsync(promisify(fs$1.close), RETRYIFY_OPTIONS),
+    fsync: retryifyAsync(promisify(fs$1.fsync), RETRYIFY_OPTIONS),
+    open: retryifyAsync(promisify(fs$1.open), RETRYIFY_OPTIONS),
+    readFile: retryifyAsync(promisify(fs$1.readFile), RETRYIFY_OPTIONS),
+    rename: retryifyAsync(promisify(fs$1.rename), RETRYIFY_OPTIONS),
+    stat: retryifyAsync(promisify(fs$1.stat), RETRYIFY_OPTIONS),
+    write: retryifyAsync(promisify(fs$1.write), RETRYIFY_OPTIONS),
+    writeFile: retryifyAsync(promisify(fs$1.writeFile), RETRYIFY_OPTIONS),
     /* SYNC */
-    closeSync: retryifySync(fs.closeSync, RETRYIFY_OPTIONS),
-    fsyncSync: retryifySync(fs.fsyncSync, RETRYIFY_OPTIONS),
-    openSync: retryifySync(fs.openSync, RETRYIFY_OPTIONS),
-    readFileSync: retryifySync(fs.readFileSync, RETRYIFY_OPTIONS),
-    renameSync: retryifySync(fs.renameSync, RETRYIFY_OPTIONS),
-    statSync: retryifySync(fs.statSync, RETRYIFY_OPTIONS),
-    writeSync: retryifySync(fs.writeSync, RETRYIFY_OPTIONS),
-    writeFileSync: retryifySync(fs.writeFileSync, RETRYIFY_OPTIONS)
+    closeSync: retryifySync(fs$1.closeSync, RETRYIFY_OPTIONS),
+    fsyncSync: retryifySync(fs$1.fsyncSync, RETRYIFY_OPTIONS),
+    openSync: retryifySync(fs$1.openSync, RETRYIFY_OPTIONS),
+    readFileSync: retryifySync(fs$1.readFileSync, RETRYIFY_OPTIONS),
+    renameSync: retryifySync(fs$1.renameSync, RETRYIFY_OPTIONS),
+    statSync: retryifySync(fs$1.statSync, RETRYIFY_OPTIONS),
+    writeSync: retryifySync(fs$1.writeSync, RETRYIFY_OPTIONS),
+    writeFileSync: retryifySync(fs$1.writeFileSync, RETRYIFY_OPTIONS)
   }
 };
 const DEFAULT_ENCODING = "utf8";
@@ -555,7 +559,7 @@ const Temp = {
     }
   },
   truncate: (filePath) => {
-    const basename = path.basename(filePath);
+    const basename = path$1.basename(filePath);
     if (basename.length <= LIMIT_BASENAME_LENGTH)
       return filePath;
     const truncable = /^(\.?)(.*?)((?:\.[^.]+)?(?:\.tmp-\d{10}[a-f0-9]{6})?)$/.exec(basename);
@@ -594,7 +598,7 @@ function writeFileSync(filePath, data2, options = DEFAULT_WRITE_OPTIONS) {
       }
     }
     if (!filePathExists) {
-      const parentPath = path.dirname(filePath);
+      const parentPath = path$1.dirname(filePath);
       FS.attempt.mkdirSync(parentPath, {
         mode: DEFAULT_FOLDER_MODE,
         recursive: true
@@ -4143,7 +4147,7 @@ function requireSchemes() {
       serialize: httpSerialize
     }
   );
-  const https = (
+  const https2 = (
     /** @type {SchemeHandler} */
     {
       scheme: "https",
@@ -4192,7 +4196,7 @@ function requireSchemes() {
     /** @type {Record<SchemeName, SchemeHandler>} */
     {
       http,
-      https,
+      https: https2,
       ws,
       wss,
       urn,
@@ -15535,7 +15539,7 @@ class Conf {
     this.events = new EventTarget();
     this.#encryptionKey = options.encryptionKey;
     const fileExtension = options.fileExtension ? `.${options.fileExtension}` : "";
-    this.path = path.resolve(options.cwd, `${options.configName ?? "config"}${fileExtension}`);
+    this.path = path$1.resolve(options.cwd, `${options.configName ?? "config"}${fileExtension}`);
     const fileStore = this.store;
     const store2 = Object.assign(createPlainObject(), options.defaults, fileStore);
     if (options.migrations) {
@@ -15672,7 +15676,7 @@ class Conf {
       */
   get store() {
     try {
-      const data2 = fs.readFileSync(this.path, this.#encryptionKey ? null : "utf8");
+      const data2 = fs$1.readFileSync(this.path, this.#encryptionKey ? null : "utf8");
       const dataString = this._encryptData(data2);
       const deserializedData = this._deserialize(dataString);
       this._validate(deserializedData);
@@ -15705,8 +15709,8 @@ class Conf {
     }
     try {
       const initializationVector = data2.slice(0, 16);
-      const password = crypto.pbkdf2Sync(this.#encryptionKey, initializationVector.toString(), 1e4, 32, "sha512");
-      const decipher = crypto.createDecipheriv(encryptionAlgorithm, password, initializationVector);
+      const password = crypto$1.pbkdf2Sync(this.#encryptionKey, initializationVector.toString(), 1e4, 32, "sha512");
+      const decipher = crypto$1.createDecipheriv(encryptionAlgorithm, password, initializationVector);
       const slice2 = data2.slice(17);
       const dataUpdate = typeof slice2 === "string" ? stringToUint8Array(slice2) : slice2;
       return uint8ArrayToString(concatUint8Arrays([decipher.update(dataUpdate), decipher.final()]));
@@ -15744,24 +15748,24 @@ class Conf {
     throw new Error("Config schema violation: " + errors2.join("; "));
   }
   _ensureDirectory() {
-    fs.mkdirSync(path.dirname(this.path), { recursive: true });
+    fs$1.mkdirSync(path$1.dirname(this.path), { recursive: true });
   }
   _write(value) {
     let data2 = this._serialize(value);
     if (this.#encryptionKey) {
-      const initializationVector = crypto.randomBytes(16);
-      const password = crypto.pbkdf2Sync(this.#encryptionKey, initializationVector.toString(), 1e4, 32, "sha512");
-      const cipher = crypto.createCipheriv(encryptionAlgorithm, password, initializationVector);
+      const initializationVector = crypto$1.randomBytes(16);
+      const password = crypto$1.pbkdf2Sync(this.#encryptionKey, initializationVector.toString(), 1e4, 32, "sha512");
+      const cipher = crypto$1.createCipheriv(encryptionAlgorithm, password, initializationVector);
       data2 = concatUint8Arrays([initializationVector, stringToUint8Array(":"), cipher.update(stringToUint8Array(data2)), cipher.final()]);
     }
     if (process$1.env.SNAP) {
-      fs.writeFileSync(this.path, data2, { mode: this.#options.configFileMode });
+      fs$1.writeFileSync(this.path, data2, { mode: this.#options.configFileMode });
     } else {
       try {
         writeFileSync(this.path, data2, { mode: this.#options.configFileMode });
       } catch (error) {
         if (error?.code === "EXDEV") {
-          fs.writeFileSync(this.path, data2, { mode: this.#options.configFileMode });
+          fs$1.writeFileSync(this.path, data2, { mode: this.#options.configFileMode });
           return;
         }
         throw error;
@@ -15770,15 +15774,15 @@ class Conf {
   }
   _watch() {
     this._ensureDirectory();
-    if (!fs.existsSync(this.path)) {
+    if (!fs$1.existsSync(this.path)) {
       this._write(createPlainObject());
     }
     if (process$1.platform === "win32") {
-      fs.watch(this.path, { persistent: false }, debounceFunction(() => {
+      fs$1.watch(this.path, { persistent: false }, debounceFunction(() => {
         this.events.dispatchEvent(new Event("change"));
       }, { wait: 100 }));
     } else {
-      fs.watchFile(this.path, { persistent: false }, debounceFunction(() => {
+      fs$1.watchFile(this.path, { persistent: false }, debounceFunction(() => {
         this.events.dispatchEvent(new Event("change"));
       }, { wait: 5e3 }));
     }
@@ -15894,7 +15898,7 @@ class ElectronStore extends Conf {
     };
     options.projectVersion ||= appVersion;
     if (options.cwd) {
-      options.cwd = path.isAbsolute(options.cwd) ? options.cwd : path.join(defaultCwd, options.cwd);
+      options.cwd = path$1.isAbsolute(options.cwd) ? options.cwd : path$1.join(defaultCwd, options.cwd);
     } else {
       options.cwd = defaultCwd;
     }
@@ -38302,7 +38306,7 @@ function requireRuntimeFeatures() {
   hasRequiredRuntimeFeatures = 1;
   const lazyLoaders = {
     __proto__: null,
-    "node:crypto": () => crypto,
+    "node:crypto": () => crypto$1,
     "node:sqlite": () => require$$2,
     "node:worker_threads": () => require$$2$5,
     "node:zlib": () => require$$3$3
@@ -40258,7 +40262,7 @@ function requireBody() {
   const { parseJSONFromBytes } = requireInfra();
   const { utf8DecodeBytes } = requireEncoding();
   const { runtimeFeatures: runtimeFeatures2 } = requireRuntimeFeatures();
-  const random = runtimeFeatures2.has("crypto") ? crypto.randomInt : (max2) => Math.floor(Math.random() * max2);
+  const random = runtimeFeatures2.has("crypto") ? crypto$1.randomInt : (max2) => Math.floor(Math.random() * max2);
   const textEncoder2 = new TextEncoder();
   function noop2() {
   }
@@ -46664,8 +46668,8 @@ function requireSnapshotUtils() {
       match: new Set(matchHeaders.map((header) => caseSensitive ? header : header.toLowerCase()))
     };
   }
-  const crypto$1 = runtimeFeatures2.has("crypto") ? crypto : null;
-  const hashId = crypto$1?.hash ? (value) => crypto$1.hash("sha256", value, "base64url") : (value) => Buffer.from(value).toString("base64url");
+  const crypto2 = runtimeFeatures2.has("crypto") ? crypto$1 : null;
+  const hashId = crypto2?.hash ? (value) => crypto2.hash("sha256", value, "base64url") : (value) => Buffer.from(value).toString("base64url");
   function isUndiciHeaders(headers2) {
     return Array.isArray(headers2) && (headers2.length & 1) === 0;
   }
@@ -46741,7 +46745,7 @@ function requireSnapshotRecorder() {
   if (hasRequiredSnapshotRecorder) return snapshotRecorder;
   hasRequiredSnapshotRecorder = 1;
   const { writeFile, readFile, mkdir } = require$$0$a;
-  const { dirname, resolve: resolve2 } = path;
+  const { dirname, resolve: resolve2 } = path$1;
   const { setTimeout: setTimeout2, clearTimeout: clearTimeout2 } = require$$2$6;
   const { InvalidArgumentError, UndiciError } = requireErrors();
   const { hashId, isUrlExcludedFactory, normalizeHeaders, createHeaderFilters } = requireSnapshotUtils();
@@ -52407,10 +52411,10 @@ function requireSubresourceIntegrity() {
   const assert = require$$0$3;
   const { runtimeFeatures: runtimeFeatures2 } = requireRuntimeFeatures();
   const validSRIHashAlgorithmTokenSet = /* @__PURE__ */ new Map([["sha256", 0], ["sha384", 1], ["sha512", 2]]);
-  let crypto$1;
+  let crypto2;
   if (runtimeFeatures2.has("crypto")) {
-    crypto$1 = crypto;
-    const cryptoHashes = crypto$1.getHashes();
+    crypto2 = crypto$1;
+    const cryptoHashes = crypto2.getHashes();
     if (cryptoHashes.length === 0) {
       validSRIHashAlgorithmTokenSet.clear();
     }
@@ -52500,7 +52504,7 @@ function requireSubresourceIntegrity() {
     return result;
   }
   const applyAlgorithmToBytes = (algorithm, bytes) => {
-    return crypto$1.hash(algorithm, bytes, "base64");
+    return crypto2.hash(algorithm, bytes, "base64");
   };
   function caseSensitiveMatch(actualValue, expectedValue) {
     let actualValueLength = actualValue.length;
@@ -55243,7 +55247,7 @@ function requireFrame() {
   const BUFFER_SIZE = 8 * 1024;
   let buffer = null;
   let bufIdx = BUFFER_SIZE;
-  const randomFillSync = runtimeFeatures2.has("crypto") ? crypto.randomFillSync : function randomFillSync2(buffer2, _offset, _size) {
+  const randomFillSync = runtimeFeatures2.has("crypto") ? crypto$1.randomFillSync : function randomFillSync2(buffer2, _offset, _size) {
     for (let i = 0; i < buffer2.length; ++i) {
       buffer2[i] = Math.random() * 255 | 0;
     }
@@ -55352,7 +55356,7 @@ function requireConnection() {
   const { WebsocketFrameSend } = requireFrame();
   const assert = require$$0$3;
   const { runtimeFeatures: runtimeFeatures2 } = requireRuntimeFeatures();
-  const crypto$1 = runtimeFeatures2.has("crypto") ? crypto : null;
+  const crypto2 = runtimeFeatures2.has("crypto") ? crypto$1 : null;
   let warningEmitted = false;
   function establishWebSocketConnection(url, protocols, client2, handler, options) {
     const requestURL = url;
@@ -55371,7 +55375,7 @@ function requireConnection() {
       const headersList = getHeadersList(new Headers(options.headers));
       request2.headersList = headersList;
     }
-    const keyValue = crypto$1.randomBytes(16).toString("base64");
+    const keyValue = crypto2.randomBytes(16).toString("base64");
     request2.headersList.append("sec-websocket-key", keyValue, true);
     request2.headersList.append("sec-websocket-version", "13", true);
     for (const protocol of protocols) {
@@ -55411,7 +55415,7 @@ function requireConnection() {
           return;
         }
         const secWSAccept = response2.headersList.get("Sec-WebSocket-Accept");
-        const digest = crypto$1.hash("sha1", keyValue + uid, "base64");
+        const digest = crypto2.hash("sha1", keyValue + uid, "base64");
         if (secWSAccept !== digest) {
           failWebsocketConnection(handler, 1002, "Incorrect hash received in Sec-WebSocket-Accept header.");
           return;
@@ -57972,8 +57976,12 @@ class CssParser {
    */
   parseList(html2, rule) {
     if (!rule || !html2) return load("")("");
+    let normalizedRule = rule;
+    if (/^class\.[a-zA-Z0-9_-]/.test(rule)) {
+      normalizedRule = "." + rule.substring(6);
+    }
     const $2 = load(html2);
-    return $2(rule);
+    return $2(normalizedRule);
   }
   /**
    * 替换文本中的正则表达式
@@ -58005,6 +58013,76 @@ class CssParser {
       return this.replace(text2, replaceRegex, replacement);
     }
     return text2;
+  }
+  /**
+   * 解析 Legado 格式的规则
+   * 支持格式: selector@text, selector@attr, selector.index@attr
+   * 支持或运算: rule1 || rule2 || rule3
+   * @param html HTML 字符串
+   * @param rule Legado 规则字符串
+   * @returns 解析结果
+   */
+  parseLegadoRule(html2, rule) {
+    if (!rule || !html2) return "";
+    const orRules = rule.split("||").map((r) => r.trim());
+    for (const orRule of orRules) {
+      const result = this.parseSingleLegadoRule(html2, orRule);
+      if (result) {
+        return result;
+      }
+    }
+    return "";
+  }
+  /**
+   * 解析单个 Legado 规则（不含 || 运算符）
+   */
+  parseSingleLegadoRule(html2, rule) {
+    if (!rule || !html2) return "";
+    const parts = rule.split("@");
+    if (parts.length < 2) {
+      return this.parseFirstText(html2, rule);
+    }
+    const $2 = load(html2);
+    let selector = parts[0];
+    if (/^class\.[a-zA-Z0-9_-]/.test(selector)) {
+      selector = "." + selector.substring(6);
+    }
+    const attrOrChain = parts.slice(1);
+    const indexMatch = selector.match(/^(.+?)\.(\d+)$/);
+    let element;
+    if (indexMatch) {
+      selector = indexMatch[1];
+      const index2 = parseInt(indexMatch[2], 10);
+      element = $2(selector).eq(index2);
+    } else {
+      element = $2(selector).first();
+    }
+    if (element.length === 0) return "";
+    for (let i = 0; i < attrOrChain.length; i++) {
+      const attr2 = attrOrChain[i].toLowerCase();
+      if (attr2 === "text") {
+        return element.text().trim();
+      } else if (attr2 === "html") {
+        return element.html() || "";
+      } else if (attr2 === "textNodes") {
+        return element.contents().filter(function() {
+          return this.type === "text";
+        }).text().trim();
+      } else {
+        const attrValue = element.attr(attr2);
+        if (attrValue) {
+          return attrValue;
+        }
+        const child = element.find(attr2).first();
+        if (child.length > 0) {
+          element = child;
+          if (i === attrOrChain.length - 1) {
+            return child.text().trim();
+          }
+        }
+      }
+    }
+    return element.text().trim();
   }
 }
 const cssParser = new CssParser();
@@ -65793,7 +65871,7 @@ JSONPath.toPathArray = function(expr) {
 JSONPath.prototype.safeVm = {
   Script: SafeScript
 };
-JSONPath.prototype.vm = vm;
+JSONPath.prototype.vm = vm__default;
 class JsonPathParser {
   /**
    * 从 JSON 中解析出文本
@@ -66043,7 +66121,7 @@ class RuleEngine {
    */
   detectRuleType(rule) {
     if (!rule) return "css";
-    if (/^\/\/|\/|[a-z]+@[a-z]/i.test(rule)) {
+    if (/^\/|^[^a-zA-Z]*\/\/.*/.test(rule)) {
       return "xpath";
     }
     if (/^\$\.|\[[0-9]+\]/.test(rule)) {
@@ -66107,6 +66185,9 @@ class RuleEngine {
    * 解析 CSS 规则
    */
   parseCss(content, rule, options) {
+    if (rule.includes("@")) {
+      return cssParser.parseLegadoRule(content, rule);
+    }
     if (options.attr) {
       return cssParser.parseAttr(content, rule, options.attr);
     }
@@ -66198,7 +66279,9 @@ class RuleEngine {
     for (const item of listItems) {
       let itemContent;
       if (listType === "css") {
-        itemContent = item.toString();
+        const $2 = load("<root></root>");
+        $2("root").append(item);
+        itemContent = $2("root").html() || "";
       } else if (listType === "xpath") {
         const serializer2 = new domParserExports.XMLSerializer();
         itemContent = serializer2.serializeToString(item);
@@ -69259,7 +69342,7 @@ function requireMimeTypes() {
   hasRequiredMimeTypes = 1;
   (function(exports$1) {
     var db = requireMimeDb();
-    var extname = path$1.extname;
+    var extname = path__default.extname;
     var EXTRACT_TYPE_REGEXP = /^\s*([^;\s]*)(?:;|\s|$)/;
     var TEXT_TYPE_REGEXP = /^text\//i;
     exports$1.charset = charset;
@@ -70422,13 +70505,13 @@ function requireForm_data() {
   hasRequiredForm_data = 1;
   var CombinedStream = requireCombined_stream();
   var util2 = require$$1$7;
-  var path2 = path$1;
+  var path2 = path__default;
   var http = require$$3$4;
-  var https = require$$4$3;
+  var https$1 = https;
   var parseUrl = require$$0$b.parse;
-  var fs2 = require$$6$3;
+  var fs2 = fs__default;
   var Stream = stream.Stream;
-  var crypto2 = require$$8$1;
+  var crypto2 = crypto__default;
   var mime = requireMimeTypes();
   var asynckit2 = requireAsynckit();
   var setToStringTag = /* @__PURE__ */ requireEsSetTostringtag();
@@ -70693,7 +70776,7 @@ function requireForm_data() {
     }
     options.headers = this.getHeaders(params.headers);
     if (options.protocol === "https:") {
-      request2 = https.request(options);
+      request2 = https$1.request(options);
     } else {
       request2 = http.request(options);
     }
@@ -70985,7 +71068,7 @@ const generateString = (size = 16, alphabet = ALPHABET.ALPHA_DIGIT) => {
   let str = "";
   const { length } = alphabet;
   const randomValues = new Uint32Array(size);
-  require$$8$1.randomFillSync(randomValues);
+  crypto__default.randomFillSync(randomValues);
   for (let i = 0; i < size; i++) {
     str += alphabet[randomValues[i] % length];
   }
@@ -72380,9 +72463,9 @@ function requireFollowRedirects() {
   var url = require$$0$b;
   var URL2 = url.URL;
   var http = require$$3$4;
-  var https = require$$4$3;
+  var https$1 = https;
   var Writable = stream.Writable;
-  var assert = require$$4$4;
+  var assert = require$$4$3;
   var debug = requireDebug();
   (function detectUnsupportedEnvironment() {
     var looksLikeNode = typeof process !== "undefined";
@@ -72865,7 +72948,7 @@ function requireFollowRedirects() {
   function isURL(value) {
     return URL2 && value instanceof URL2;
   }
-  followRedirects$1.exports = wrap2({ http, https });
+  followRedirects$1.exports = wrap2({ http, https: https$1 });
   followRedirects$1.exports.wrap = wrap2;
   return followRedirects$1.exports;
 }
@@ -73725,7 +73808,7 @@ const httpAdapter = isHttpAdapterSupported && function httpAdapter2(config) {
       if (config.transport) {
         transport = config.transport;
       } else if (config.maxRedirects === 0) {
-        transport = isHttpsRequest ? require$$4$3 : require$$3$4;
+        transport = isHttpsRequest ? https : require$$3$4;
       } else {
         if (config.maxRedirects) {
           options.maxRedirects = config.maxRedirects;
@@ -75106,6 +75189,10 @@ class HttpClient {
       timeout: mergedConfig.timeout,
       headers: mergedConfig.headers,
       withCredentials: mergedConfig.withCredentials,
+      // 忽略 SSL 证书错误
+      httpsAgent: new https.Agent({
+        rejectUnauthorized: false
+      }),
       transformRequest: [
         (data2) => {
           return data2;
@@ -75163,12 +75250,44 @@ class HttpClient {
     return this.instance.delete(url, config);
   }
   // 获取原始 HTML 文本
-  async fetchHtml(url, config) {
+  // 获取原始 HTML 文本
+  async fetchHtml(url, config = {}) {
     const response2 = await this.get(url, {
-      responseType: "text",
-      ...config
+      ...config,
+      responseType: "arraybuffer"
+      // 获取原始二进制数据
     });
-    return response2.data;
+    const buffer = response2.data;
+    const headers2 = response2.headers;
+    let charset = "utf-8";
+    const contentType = headers2["content-type"] || headers2["Content-Type"];
+    if (contentType && typeof contentType === "string") {
+      const match = contentType.match(/charset=([\w-]+)/i);
+      if (match) {
+        charset = match[1];
+      }
+    }
+    if (charset.toLowerCase() === "utf-8" || !charset) {
+      try {
+        const textDecoder = new TextDecoder("utf-8");
+        const prefix = textDecoder.decode(new Uint8Array(buffer.slice(0, 1024)));
+        const metaMatch = prefix.match(/charset=["']?([\w-]+)/i);
+        if (metaMatch) {
+          const detected = metaMatch[1];
+          if (detected.toLowerCase() !== "utf-8") {
+            charset = detected;
+          }
+        }
+      } catch (e) {
+      }
+    }
+    try {
+      const decoder = new TextDecoder(charset);
+      return decoder.decode(new Uint8Array(buffer));
+    } catch (e) {
+      console.warn(`Encoding decode failed (${charset}), fallback to utf-8`, e);
+      return new TextDecoder("utf-8").decode(new Uint8Array(buffer));
+    }
   }
   // 获取 JSON 数据
   async fetchJson(url, config) {
@@ -75192,9 +75311,317 @@ class HttpClient {
   }
 }
 const httpClient = new HttpClient();
+class LegadoApiAdapter {
+  constructor(baseUrl = "") {
+    this.context = /* @__PURE__ */ new Map();
+    this.baseUrl = "";
+    this.currentContent = "";
+    this.baseUrl = baseUrl;
+  }
+  setBaseUrl(url) {
+    this.baseUrl = url;
+  }
+  setContent(content) {
+    this.currentContent = content;
+  }
+  getContent() {
+    return this.currentContent;
+  }
+  put(key, value) {
+    this.context.set(key, value);
+    return value;
+  }
+  get(key) {
+    return this.context.get(key);
+  }
+  clear() {
+    this.context.clear();
+    this.currentContent = "";
+  }
+  md5Encode(str) {
+    return crypto.createHash("md5").update(str, "utf8").digest("hex");
+  }
+  md5Encode16(str) {
+    return crypto.createHash("md5").update(str, "utf8").digest("hex").substring(0, 16);
+  }
+  base64Encode(str) {
+    return Buffer.from(str, "utf-8").toString("base64");
+  }
+  base64Decode(str) {
+    return Buffer.from(str, "base64").toString("utf-8");
+  }
+  base64DecodeToByteArray(str) {
+    return Buffer.from(str, "base64");
+  }
+  timeFormat(timestamp) {
+    const date2 = new Date(timestamp);
+    const year = date2.getFullYear();
+    const month = String(date2.getMonth() + 1).padStart(2, "0");
+    const day = String(date2.getDate()).padStart(2, "0");
+    const hour = String(date2.getHours()).padStart(2, "0");
+    const minute = String(date2.getMinutes()).padStart(2, "0");
+    const second = String(date2.getSeconds()).padStart(2, "0");
+    return `${year}/${month}/${day} ${hour}:${minute}:${second}`;
+  }
+  getWebViewUA() {
+    return "Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+  }
+  async ajax(url) {
+    try {
+      const response2 = await httpClient.get(url, {
+        responseType: "text",
+        timeout: 1e4
+      });
+      return String(response2.data);
+    } catch (e) {
+      console.error("[JS ajax error]", e.message);
+      return "";
+    }
+  }
+  async get(url, headers2) {
+    try {
+      const response2 = await httpClient.get(url, {
+        headers: headers2 || {},
+        responseType: "text",
+        timeout: 1e4
+      });
+      return String(response2.data);
+    } catch (e) {
+      console.error("[JS get error]", e.message);
+      return "";
+    }
+  }
+  async post(url, body2, headers2) {
+    try {
+      const response2 = await httpClient.post(url, body2, {
+        headers: headers2 || {},
+        responseType: "text",
+        timeout: 1e4
+      });
+      return String(response2.data);
+    } catch (e) {
+      console.error("[JS post error]", e.message);
+      return "";
+    }
+  }
+}
+class JsRuleExecutor {
+  constructor(timeout = 1e4) {
+    this.timeout = timeout;
+  }
+  async execute(script, context) {
+    try {
+      let md5Encode = function(str) {
+        return crypto.createHash("md5").update(str, "utf8").digest("hex");
+      };
+      const base64Encode = (str) => Buffer.from(str, "utf-8").toString("base64");
+      const base64Decode = (str) => Buffer.from(str, "base64").toString("utf-8");
+      const hexEncode = (str) => Buffer.from(str, "utf-8").toString("hex");
+      const hexDecode = (hex) => Buffer.from(hex, "hex").toString("utf-8");
+      const cookie = {
+        removeCookie: (url) => {
+          console.log("[JS] cookie.removeCookie:", url);
+        }
+      };
+      const source = context.source || {};
+      if (!source.getKey && source.bookSourceUrl) {
+        source.getKey = () => source.bookSourceUrl;
+      }
+      if (!source.get && source.bookSourceUrl) {
+        source.get = () => source.bookSourceUrl;
+      }
+      if (!source.key && source.bookSourceUrl) {
+        source.key = source.bookSourceUrl;
+      }
+      const sandbox = {
+        ...context,
+        console: {
+          log: (...args) => console.log("[JS]", ...args),
+          error: (...args) => console.error("[JS]", ...args),
+          warn: (...args) => console.warn("[JS]", ...args)
+        },
+        // 常用内置函数
+        encodeURIComponent,
+        decodeURIComponent,
+        Math,
+        Date,
+        JSON,
+        parseInt,
+        parseFloat,
+        String,
+        Number,
+        Array,
+        Object,
+        RegExp,
+        // 加密编码函数
+        md5Encode,
+        base64Encode,
+        base64Decode,
+        hexEncode,
+        hexDecode,
+        // cookie 对象
+        cookie,
+        // source 对象
+        source,
+        // java 对象（包装编码函数）
+        java: new Proxy({}, {
+          get: (target, prop2) => {
+            if (typeof prop2 !== "string") {
+              return void 0;
+            }
+            const methods = {
+              md5Encode,
+              base64Encode,
+              base64Decode,
+              hexEncode,
+              hexDecode,
+              put: (key, value) => {
+                context.java.put(key, value);
+                return value;
+              },
+              get: (key) => context.java.get(key)
+            };
+            if (prop2 in methods) {
+              return methods[prop2];
+            }
+            return (...args) => {
+              if (typeof context.java[prop2] === "function") {
+                return context.java[prop2](...args);
+              }
+              return context.java[prop2];
+            };
+          }
+        })
+      };
+      const vmContext = vm.createContext(sandbox);
+      const scriptObj = new vm.Script(script);
+      const result = scriptObj.runInContext(vmContext, {
+        timeout: this.timeout
+      });
+      let execution = result;
+      if (execution instanceof Promise) {
+        execution = await execution;
+      }
+      return {
+        success: true,
+        data: execution
+      };
+    } catch (e) {
+      console.error("JS execution error:", e.message, e.stack);
+      return {
+        success: false,
+        data: null,
+        error: e.message
+      };
+    }
+  }
+  async executeSearchUrl(searchUrl, keyword2, page = 1, baseUrl, source) {
+    const context = {
+      key: keyword2,
+      page,
+      baseUrl,
+      result: "",
+      url: "",
+      java: new LegadoApiAdapter(baseUrl),
+      source
+    };
+    const script = JsRuleExecutor.extractJsCode(searchUrl);
+    const result = await this.execute(script, context);
+    if (!result.success) {
+      throw new Error(`JS searchUrl execution failed: ${result.error}`);
+    }
+    let url = "";
+    let options = {};
+    const data2 = result.data;
+    if (typeof data2 === "string") {
+      if (data2.includes(",")) {
+        const parts = data2.split(",");
+        url = parts[0];
+        try {
+          options = JSON.parse(parts.slice(1).join(","));
+        } catch {
+        }
+      } else {
+        url = data2;
+      }
+    } else if (data2 !== void 0 && data2 !== null) {
+      if (data2.url && typeof data2.url === "string") {
+        url = data2.url;
+      } else if (typeof data2 === "object" && data2.url) {
+        url = data2.url;
+      } else {
+        url = String(data2);
+      }
+      options = data2.options || {};
+    }
+    return { url, options };
+  }
+  static isJsRule(rule) {
+    return rule.startsWith("@js:") || rule.startsWith("<js>") || rule.startsWith("js:");
+  }
+  static extractJsCode(rule) {
+    if (rule.startsWith("@js:")) {
+      return rule.substring(4);
+    }
+    if (rule.startsWith("<js>")) {
+      return rule.substring(5).replace("</js>", "");
+    }
+    if (rule.startsWith("js:")) {
+      return rule.substring(3);
+    }
+    return rule;
+  }
+  async executeFieldRule(rule, itemContent, context) {
+    const fullContext = {
+      key: context.key || "",
+      page: context.page || 1,
+      baseUrl: context.baseUrl || "",
+      result: itemContent,
+      url: "",
+      java: new LegadoApiAdapter(context.baseUrl || ""),
+      book: context.book || {},
+      source: context.source
+    };
+    const script = JsRuleExecutor.extractJsCode(rule);
+    const result = await this.execute(script, fullContext);
+    if (!result.success) {
+      console.warn(`JS field rule execution failed: ${result.error}`);
+      return "";
+    }
+    return String(result.data || "");
+  }
+}
+const LOG_FILE = path.join(process.cwd(), "search_debug.log");
+function logToFile(msg) {
+  try {
+    const time = (/* @__PURE__ */ new Date()).toISOString();
+    fs.appendFileSync(LOG_FILE, `[${time}] ${msg}
+`, { encoding: "utf8" });
+  } catch {
+  }
+}
+fs.writeFileSync(LOG_FILE, "--- Search Service Debug Log ---\n", { encoding: "utf8" });
+try {
+  if (process.platform === "win32") {
+    require("child_process").execSync("chcp 65001", { stdio: "ignore" });
+  }
+} catch {
+}
+function getRuleString(rule) {
+  if (typeof rule === "string") {
+    return rule;
+  }
+  if (typeof rule === "object" && rule.rule) {
+    return rule.rule;
+  }
+  return String(rule || "");
+}
 class SearchService {
   constructor() {
-    console.log("SearchService initialized");
+    try {
+      fs.writeFileSync(LOG_FILE, "--- Search Service Debug Log ---\n");
+    } catch {
+    }
   }
   /**
    * 搜索书籍
@@ -75205,74 +75632,356 @@ class SearchService {
   async search(keyword2, sources) {
     const results = [];
     const validSources = sources.filter((s) => s.enabled && s.ruleSearch);
-    console.log(`Start searching: keyword="${keyword2}", validSources=${validSources.length}`);
-    const tasks = validSources.map((source) => this.searchOne(keyword2, source));
-    const taskResults = await Promise.allSettled(tasks);
-    taskResults.forEach((res) => {
-      if (res.status === "fulfilled") {
-        results.push(...res.value);
-      } else {
-        console.error("Source search unknown error:", res.reason);
+    logToFile(`Start searching: keyword="${keyword2}", validSources=${validSources.length}`);
+    const CONCURRENCY = 5;
+    const BATCH_TIMEOUT = 2e4;
+    for (let i = 0; i < validSources.length; i += CONCURRENCY) {
+      const batch = validSources.slice(i, i + CONCURRENCY);
+      logToFile(`Processing batch ${Math.floor(i / CONCURRENCY) + 1} (${batch.length} sources)`);
+      const tasks = batch.map((source) => this.searchOne(keyword2, source));
+      try {
+        const batchPromise = Promise.allSettled(tasks);
+        const timeoutPromise = new Promise((resolve2) => {
+          setTimeout(() => {
+            logToFile(`Batch ${Math.floor(i / CONCURRENCY) + 1} timed out`);
+            resolve2([]);
+          }, BATCH_TIMEOUT);
+        });
+        const taskResults = await Promise.race([batchPromise, timeoutPromise]);
+        taskResults.forEach((res) => {
+          if (res.status === "fulfilled") {
+            results.push(...res.value);
+          }
+        });
+      } catch (e) {
+        logToFile(`Batch error: ${e.message}`);
       }
-    });
-    console.log(`Search completed: total results=${results.length}`);
+    }
+    logToFile(`Search completed: total results=${results.length}`);
     return results;
   }
   /**
-   * 搜索单个书源
+   * 搜索书籍 (流式返回结果)
+   * @param keyword 关键词
+   * @param sources 书源列表
+   * @param onProgress 每个书源搜索完成时的回调
+   * @returns 搜索结果列表
    */
-  async searchOne(keyword2, source) {
-    try {
-      const searchRule = source.ruleSearch;
-      if (!searchRule.searchUrl) return [];
-      const encodedKey = encodeURIComponent(keyword2);
-      let url = searchRule.searchUrl.replace(/{{key}}/g, encodedKey).replace(/%key%/g, encodedKey);
-      url = url.replace(/{{page}}/g, "1").replace(/%page%/g, "1");
-      console.log(`[${source.bookSourceName}] Request URL: ${url}`);
-      const content = await httpClient.fetchHtml(url);
-      const listRule = searchRule.bookList;
-      if (!listRule) {
-        console.warn(`[${source.bookSourceName}] Missing bookList rule`);
-        return [];
-      }
-      const itemRules = {};
-      const itemFields = [
-        "name",
-        "author",
-        "bookUrl",
-        "coverUrl",
-        "intro",
-        "kind",
-        "lastChapter",
-        "wordCount"
-      ];
-      itemFields.forEach((field) => {
-        const rule = searchRule[field];
-        if (rule) {
-          itemRules[field] = rule;
+  async searchWithProgress(keyword2, sources, onProgress) {
+    const allResults = [];
+    const validSources = sources.filter((s) => s.enabled && s.ruleSearch);
+    console.log(`[SEARCH-SERVICE] Start streaming search: keyword="${keyword2}", validSources=${validSources.length}`);
+    logToFile(`Start streaming search: keyword="${keyword2}", validSources=${validSources.length}`);
+    if (validSources.length === 0) {
+      console.log("[SEARCH-SERVICE] No valid sources found!");
+      logToFile("No valid sources found (need enabled source with ruleSearch)");
+      onProgress([]);
+      return [];
+    }
+    const MAX_SOURCES = 30;
+    const sourcesToProcess = validSources.slice(0, MAX_SOURCES);
+    const remainingCount = validSources.length - MAX_SOURCES;
+    console.log(`[SEARCH-SERVICE] Processing ${sourcesToProcess.length} sources${remainingCount > 0 ? ` (${remainingCount} more skipped)` : ""}`);
+    logToFile(`Processing ${sourcesToProcess.length} sources (total: ${validSources.length})`);
+    const GLOBAL_TIMEOUT = 45e3;
+    const startTime = Date.now();
+    const isTimeout = () => Date.now() - startTime > GLOBAL_TIMEOUT;
+    const CONCURRENCY = 5;
+    for (let i = 0; i < sourcesToProcess.length && !isTimeout(); i += CONCURRENCY) {
+      const batch = sourcesToProcess.slice(i, i + CONCURRENCY);
+      const batchNum = Math.floor(i / CONCURRENCY) + 1;
+      const totalBatches = Math.ceil(sourcesToProcess.length / CONCURRENCY);
+      console.log(`[SEARCH-SERVICE] Batch ${batchNum}/${totalBatches}: ${batch.map((s) => s.bookSourceName).join(", ")}`);
+      logToFile(`Processing batch ${batchNum}/${totalBatches}`);
+      const batchPromises = batch.map(async (source) => {
+        if (isTimeout()) {
+          console.log(`[SEARCH-SERVICE] Timeout, skipping ${source.bookSourceName}`);
+          return [];
+        }
+        try {
+          const results = await Promise.race([
+            this.searchOne(keyword2, source),
+            new Promise((resolve2) => setTimeout(resolve2, 6e3)).then(() => {
+              console.log(`[SEARCH-SERVICE] Source timeout: ${source.bookSourceName}`);
+              return [];
+            })
+          ]);
+          onProgress(results);
+          console.log(`[SEARCH-SERVICE] ${source.bookSourceName}: ${results.length} results (${Date.now() - startTime}ms)`);
+          if (results.length > 0) {
+            allResults.push(...results);
+          }
+          return results;
+        } catch (e) {
+          console.error(`[SEARCH-SERVICE] Source error ${source.bookSourceName}:`, e.message);
+          logToFile(`[${source.bookSourceName}] Error: ${e.message}`);
+          onProgress([]);
+          return [];
         }
       });
-      const items2 = ruleEngine.parseList(content, listRule, itemRules);
-      console.log(`[${source.bookSourceName}] Parsed ${items2.length} items`);
-      return items2.map((item) => {
+      await Promise.race([
+        Promise.all(batchPromises),
+        new Promise((resolve2) => setTimeout(resolve2, 1e4)).then(() => "timeout")
+      ]);
+      console.log(`[SEARCH-SERVICE] Batch ${batchNum}/${totalBatches} completed`);
+    }
+    const elapsed = Date.now() - startTime;
+    console.log(`[SEARCH-SERVICE] Search completed: ${allResults.length} results in ${elapsed}ms`);
+    logToFile(`Streaming search completed: total results=${allResults.length}, time=${elapsed}ms`);
+    onProgress([]);
+    return allResults;
+  }
+  /**
+    * 搜索单个书源
+    */
+  async searchOne(keyword2, source) {
+    const sourceName = source.bookSourceName || "Unknown";
+    const startTime = Date.now();
+    try {
+      const searchRule = source.ruleSearch;
+      const rawSearchUrl = source.searchUrl || searchRule.searchUrl;
+      if (!rawSearchUrl) {
+        console.log(`[${sourceName}] No searchUrl found`);
+        logToFile(`[${sourceName}] No searchUrl found`);
+        return [];
+      }
+      console.log(`[${sourceName}] Raw searchUrl: ${rawSearchUrl.substring(0, 100)}...`);
+      logToFile(`[${sourceName}] Raw searchUrl: ${rawSearchUrl}`);
+      let url = rawSearchUrl;
+      let method = "GET";
+      let body2 = null;
+      let headers2 = {};
+      if (JsRuleExecutor.isJsRule(rawSearchUrl)) {
+        console.log(`[${sourceName}] Using JS rule for searchUrl`);
+        logToFile(`[${sourceName}] Using JS rule for searchUrl`);
+        const jsExecutor = new JsRuleExecutor();
+        try {
+          const result = await jsExecutor.executeSearchUrl(
+            rawSearchUrl,
+            keyword2,
+            1,
+            source.bookSourceUrl,
+            source
+          );
+          url = result.url;
+          if (result.options) {
+            if (result.options.method) method = result.options.method.toUpperCase();
+            if (result.options.body) body2 = result.options.body;
+            if (result.options.headers) headers2 = result.options.headers;
+          }
+          console.log(`[${sourceName}] JS searchUrl executed: ${url}`);
+          logToFile(`[${sourceName}] JS searchUrl executed: ${url}`);
+        } catch (e) {
+          console.log(`[${sourceName}] JS searchUrl execution failed: ${e.message}`);
+          logToFile(`[${sourceName}] JS searchUrl execution failed: ${e.message}`);
+          return [];
+        }
+      } else {
+        url = url.replace(/\{\{[^}]*\.removeCookie[^}]*\}\}/g, "");
+        url = url.replace(/\{\{[^}]*cookie[^}]*\}\}/gi, "");
+        url = url.trim();
+        let optionsPart = "";
+        const urlSplit = url.split(",");
+        if (urlSplit.length > 1 && urlSplit[1].trim().startsWith("{")) {
+          url = urlSplit[0];
+          optionsPart = urlSplit.slice(1).join(",");
+          try {
+            const options = JSON.parse(optionsPart);
+            if (options.method) method = options.method.toUpperCase();
+            if (options.body) body2 = options.body;
+            if (options.headers) headers2 = options.headers;
+            console.log(`[${sourceName}] Parsed Legado format: method=${method}, hasBody=${!!body2}`);
+          } catch (e) {
+            console.log(`[${sourceName}] Failed to parse URL options: ${e}`);
+            logToFile(`[${sourceName}] Failed to parse URL options: ${e}`);
+          }
+        }
+        const encodedKey = encodeURIComponent(keyword2);
+        const originalUrl = url;
+        url = url.replace(/{{key}}/g, encodedKey).replace(/%key%/g, encodedKey);
+        url = url.replace(/{{page}}/g, "1").replace(/%page%/g, "1");
+        if (body2 && typeof body2 === "string") {
+          const originalBody = body2;
+          body2 = body2.replace(/{{key}}/g, encodedKey).replace(/%key%/g, encodedKey).replace(/{{page}}/g, "1").replace(/%page%/g, "1");
+          console.log(`[${sourceName}] Body replaced: ${originalBody.substring(0, 50)}... -> ${body2.substring(0, 50)}...`);
+        }
+        console.log(`[${sourceName}] Final URL: ${url}`);
+        console.log(`[${sourceName}] Method: ${method}, Body: ${body2 ? body2.substring(0, 50) + "..." : "none"}`);
+      }
+      if (!url.startsWith("http")) {
+        let base = source.baseUrl?.replace(/\/$/, "");
+        if (!base && source.bookSourceUrl) {
+          try {
+            const urlObj = new URL(source.bookSourceUrl);
+            base = urlObj.origin;
+            console.log(`[${sourceName}] Auto-extracted baseUrl: ${base}`);
+            logToFile(`[${sourceName}] Auto-extracted baseUrl from bookSourceUrl: ${base}`);
+          } catch (e) {
+            console.log(`[${sourceName}] Failed to extract baseUrl from bookSourceUrl: ${source.bookSourceUrl}`);
+          }
+        }
+        if (base) {
+          const path2 = url.replace(/^\//, "");
+          url = `${base}/${path2}`;
+        } else {
+          console.log(`[${sourceName}] Invalid relative URL (no baseUrl): ${url}`);
+          logToFile(`[${sourceName}] Invalid relative URL (no baseUrl): ${url}`);
+          return [];
+        }
+      }
+      console.log(`[${sourceName}] Final request: ${method} ${url}`);
+      if (body2) {
+        console.log(`[${sourceName}] Body: ${body2}`);
+      }
+      logToFile(`[${sourceName}] Request: ${method} ${url}${body2 ? ", body: " + body2 : ""}`);
+      const SOURCE_TIMEOUT = 8e3;
+      let response2;
+      try {
+        const requestPromise = method === "POST" ? httpClient.post(url, body2, {
+          headers: headers2,
+          responseType: "arraybuffer",
+          timeout: SOURCE_TIMEOUT
+        }) : httpClient.get(url, {
+          headers: headers2,
+          responseType: "arraybuffer",
+          timeout: SOURCE_TIMEOUT
+        });
+        response2 = await requestPromise;
+      } catch (e) {
+        const errorMsg = e.message || e.code || "Network error";
+        logToFile(`[${sourceName}] HTTP request failed: ${errorMsg}`);
+        return [];
+      }
+      const content = await this.decodeResponse(response2);
+      logToFile(`[${sourceName}] Response length: ${content.length}`);
+      const listRuleRaw = searchRule.bookList;
+      if (!listRuleRaw) {
+        logToFile(`[${sourceName}] Missing bookList rule`);
+        return [];
+      }
+      const listRule = getRuleString(listRuleRaw);
+      let items2 = [];
+      if (JsRuleExecutor.isJsRule(listRule)) {
+        logToFile(`[${sourceName}] Using JS rule for bookList`);
+        const jsExecutor = new JsRuleExecutor();
+        try {
+          const script = JsRuleExecutor.extractJsCode(listRule);
+          const jsResult = await jsExecutor.execute(script, {
+            key: keyword2,
+            page: 1,
+            baseUrl: source.bookSourceUrl,
+            result: content,
+            url: "",
+            java: new LegadoApiAdapter(source.bookSourceUrl),
+            source
+          });
+          if (jsResult.success && jsResult.data) {
+            if (Array.isArray(jsResult.data)) {
+              items2 = jsResult.data;
+            } else if (typeof jsResult.data === "string") {
+              try {
+                items2 = JSON.parse(jsResult.data);
+              } catch {
+                items2 = [];
+              }
+            } else {
+              items2 = [];
+            }
+          }
+          logToFile(`[${sourceName}] JS bookList parsed ${items2.length} items`);
+        } catch (e) {
+          logToFile(`[${sourceName}] JS bookList execution failed: ${e.message}`);
+          items2 = [];
+        }
+      } else {
+        const itemRules = {};
+        const itemFields = [
+          "name",
+          "author",
+          "bookUrl",
+          "coverUrl",
+          "intro",
+          "kind",
+          "lastChapter",
+          "wordCount"
+        ];
+        itemFields.forEach((field) => {
+          const rule = searchRule[field];
+          if (rule) {
+            itemRules[field] = rule;
+          }
+        });
+        items2 = ruleEngine.parseList(content, listRule, itemRules);
+        logToFile(`[${sourceName}] Parsed ${items2.length} items`);
+      }
+      if (items2.length > 0) {
+        logToFile(`[${sourceName}] First item: ${JSON.stringify(items2[0]).substring(0, 200)}`);
+      }
+      const formatted = items2.map((item) => {
         if (!item.name || !item.bookUrl) return null;
+        const name2 = String(item.name).trim();
+        const bookUrl = String(item.bookUrl).trim();
+        if (!name2 || !bookUrl) return null;
+        if (!/[\u4e00-\u9fa5]/.test(name2)) {
+          console.log(`[${sourceName}] Filtered non-Chinese book: ${name2}`);
+          return null;
+        }
         return {
-          name: item.name.trim(),
-          author: item.author ? item.author.trim() : "Unknown",
-          // 处理 URL 相对路径
-          bookUrl: ruleEngine.resolveUrl(source.bookSourceUrl, item.bookUrl),
+          name: name2,
+          author: item.author ? String(item.author).trim() : "Unknown",
+          bookUrl: ruleEngine.resolveUrl(source.bookSourceUrl, bookUrl),
           coverUrl: item.coverUrl ? ruleEngine.resolveUrl(source.bookSourceUrl, item.coverUrl) : void 0,
-          intro: item.intro ? item.intro.trim() : void 0,
-          kind: item.kind ? item.kind.trim() : void 0,
-          lastChapter: item.lastChapter ? item.lastChapter.trim() : void 0,
-          wordCount: item.wordCount ? item.wordCount.trim() : void 0,
+          intro: item.intro ? String(item.intro).trim() : void 0,
+          kind: item.kind ? String(item.kind).trim() : void 0,
+          lastChapter: item.lastChapter ? String(item.lastChapter).trim() : void 0,
+          wordCount: item.wordCount ? String(item.wordCount).trim() : void 0,
           sourceId: source.bookSourceUrl,
           sourceName: source.bookSourceName
         };
       }).filter((item) => item !== null);
+      const duration = Date.now() - startTime;
+      logToFile(`[${sourceName}] Completed: ${formatted.length} valid items in ${duration}ms`);
+      return formatted;
     } catch (e) {
-      console.error(`[${source.bookSourceName}] Search failed:`, e.message);
+      const duration = Date.now() - startTime;
+      const errorMsg = e.message || "Unknown error";
+      logToFile(`[${sourceName}] Search failed after ${duration}ms: ${errorMsg}`);
       return [];
+    }
+  }
+  /**
+   * 解码响应数据 (支持 GBK)
+   */
+  async decodeResponse(response2) {
+    const buffer = response2.data;
+    const headers2 = response2.headers;
+    let charset = "utf-8";
+    const contentType = headers2["content-type"] || headers2["Content-Type"];
+    if (contentType && typeof contentType === "string") {
+      const match = contentType.match(/charset=([\w-]+)/i);
+      if (match) {
+        charset = match[1];
+      }
+    }
+    if (charset.toLowerCase() === "utf-8" || !charset) {
+      try {
+        const textDecoder = new TextDecoder("utf-8");
+        const prefix = textDecoder.decode(new Uint8Array(buffer.slice(0, 1024)));
+        const metaMatch = prefix.match(/charset=["']?([\w-]+)/i);
+        if (metaMatch) {
+          const detected = metaMatch[1];
+          if (detected.toLowerCase() !== "utf-8") {
+            charset = detected;
+          }
+        }
+      } catch (e) {
+      }
+    }
+    try {
+      const decoder = new TextDecoder(charset);
+      return decoder.decode(new Uint8Array(buffer));
+    } catch (e) {
+      return new TextDecoder("utf-8").decode(new Uint8Array(buffer));
     }
   }
 }
@@ -75303,7 +76012,11 @@ const IPC_CHANNELS = {
   GET_PROGRESS: "progress:get",
   SET_PROGRESS: "progress:set",
   // 搜索
-  SEARCH_BOOKS: "books:search"
+  SEARCH_BOOKS: "books:search",
+  SEARCH_BOOKS_PROGRESS: "books:search-progress",
+  // 流式搜索结果
+  SEARCH_BOOKS_COMPLETE: "books:search-complete"
+  // 搜索完成信号
 };
 function registerIpcHandlers() {
   ipcMain$1.on(IPC_CHANNELS.SHOW_READER, () => {
@@ -75423,13 +76136,49 @@ function registerIpcHandlers() {
     store.set("readingProgress", progress);
     return progress[bookId];
   });
-  ipcMain$1.handle(IPC_CHANNELS.SEARCH_BOOKS, async (_, keyword2) => {
+  ipcMain$1.handle(IPC_CHANNELS.SEARCH_BOOKS, async (event, keyword2) => {
     const sources = store.get("sources", []);
-    return await searchService.search(keyword2, sources);
+    console.log("SEARCH_BOOKS invoked, sources:", sources.length, "keyword:", keyword2);
+    const onProgress = (results) => {
+      try {
+        if (event.sender && !event.sender.isDestroyed?.()) {
+          event.sender.send(IPC_CHANNELS.SEARCH_BOOKS_PROGRESS, results);
+          console.log("[SEARCH] Progress sent:", results.length, "books");
+        } else {
+          console.log("[SEARCH] WebContents destroyed, skipping progress update");
+        }
+      } catch (e) {
+        console.error("[SEARCH] Error sending progress:", e);
+      }
+    };
+    try {
+      const allResults = await searchService.searchWithProgress(keyword2, sources, onProgress);
+      try {
+        if (event.sender && !event.sender.isDestroyed?.()) {
+          event.sender.send(IPC_CHANNELS.SEARCH_BOOKS_COMPLETE, allResults.length);
+          console.log("[SEARCH] Completed, sent total results:", allResults.length);
+        } else {
+          console.log("[SEARCH] WebContents destroyed, skipping complete signal");
+        }
+      } catch (e) {
+        console.error("[SEARCH] Error sending complete:", e);
+      }
+      return allResults;
+    } catch (e) {
+      console.error("SEARCH_BOOKS error:", e);
+      try {
+        if (event.sender && !event.sender.isDestroyed?.()) {
+          event.sender.send(IPC_CHANNELS.SEARCH_BOOKS_COMPLETE, 0);
+        }
+      } catch (err) {
+        console.error("[SEARCH] Error sending error complete:", err);
+      }
+      return [];
+    }
   });
 }
 const __filename$2 = fileURLToPath(import.meta.url);
-const __dirname$2 = path$1.dirname(__filename$2);
+const __dirname$2 = path__default.dirname(__filename$2);
 class TrayManager {
   constructor() {
     this.tray = null;
@@ -75444,7 +76193,7 @@ class TrayManager {
       const image = nativeImage.createFromDataURL(iconData);
       this.tray = new Tray(image);
     } else {
-      iconPath = path$1.join(__dirname$2, "../../resources/icon.png");
+      iconPath = path__default.join(__dirname$2, "../../resources/icon.png");
       this.tray = new Tray(iconPath);
     }
     this.tray.setToolTip("摸鱼阅读");
@@ -75557,7 +76306,7 @@ class TrayManager {
 }
 const trayManager = new TrayManager();
 const __filename$1 = fileURLToPath(import.meta.url);
-const __dirname$1 = path$1.dirname(__filename$1);
+const __dirname$1 = path__default.dirname(__filename$1);
 const isDev = process.env.NODE_ENV === "development" || process.env.VITE_DEV_SERVER_URL;
 function createMainWindow() {
   console.log("--- MAIN PROCESS STARTED (Fix Applied) ---");
@@ -75567,7 +76316,7 @@ function createMainWindow() {
     show: false,
     // 创建时不显示，避免打断用户操作
     webPreferences: {
-      preload: path$1.join(__dirname$1, "preload.js"),
+      preload: path__default.join(__dirname$1, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false
     }
@@ -75591,7 +76340,7 @@ function createMainWindow() {
     };
     loadWithRetry(process.env.VITE_DEV_SERVER_URL);
   } else {
-    mainWindow.loadFile(path$1.join(__dirname$1, "../dist/index.html"));
+    mainWindow.loadFile(path__default.join(__dirname$1, "../dist/index.html"));
   }
   mainWindow.once("ready-to-show", () => {
     mainWindow.show();
@@ -75624,7 +76373,7 @@ function createReaderWindow() {
     // 初始位置
     y: 100,
     webPreferences: {
-      preload: path$1.join(__dirname$1, "preload.js"),
+      preload: path__default.join(__dirname$1, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false
     }
@@ -75648,7 +76397,7 @@ function createReaderWindow() {
     };
     loadWithRetry(`${process.env.VITE_DEV_SERVER_URL}#/reader`);
   } else {
-    readerWindow.loadFile(path$1.join(__dirname$1, "../dist/index.html"), {
+    readerWindow.loadFile(path__default.join(__dirname$1, "../dist/index.html"), {
       hash: "reader"
     });
   }

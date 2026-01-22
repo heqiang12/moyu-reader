@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, nextTick } from 'vue'
 import { useSettingsStore } from '../../stores/settings'
 import { useReaderStore } from '../../stores/reader'
 import SourcesPanel from './SourcesPanel.vue'
@@ -11,6 +11,9 @@ const readerStore = useReaderStore()
 
 // 标签页
 const activeTab = ref('bookshelf') // 默认显示书架
+
+// 书架组件引用（用于刷新）
+const bookshelfPanelRef = ref<InstanceType<typeof BookshelfPanel> | null>(null)
 
 // 阅读器设置表单
 const fontSize = ref(settingsStore.fontSize)
@@ -88,6 +91,15 @@ const shortcuts = [
   { key: '←', desc: '上一章' },
   { key: 'Esc', desc: '关闭阅读窗口' },
 ]
+
+// 监听 tab 切换，刷新对应面板数据
+watch(activeTab, async (newTab) => {
+  if (newTab === 'bookshelf' && bookshelfPanelRef.value) {
+    // 切换到书架时刷新数据
+    await nextTick()
+    bookshelfPanelRef.value.refreshBookshelf()
+  }
+})
 
 // 页面加载时初始化设置
 onMounted(async () => {
@@ -229,7 +241,7 @@ onMounted(async () => {
 
       <!-- 书架 -->
       <div v-show="activeTab === 'bookshelf'">
-        <BookshelfPanel />
+        <BookshelfPanel ref="bookshelfPanelRef" />
       </div>
 
       <!-- 书源 -->

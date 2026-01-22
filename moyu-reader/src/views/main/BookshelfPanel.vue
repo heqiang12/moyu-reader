@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, defineExpose } from 'vue'
 
 // 搜索相关
 const searchKeyword = ref('')
@@ -28,15 +28,25 @@ async function loadBookshelf() {
   const { electron } = window as any
   if (electron?.ipcRenderer) {
     bookshelf.value = await electron.ipcRenderer.invoke(electron.ipcChannels.GET_BOOKS)
+    console.log('[Bookshelf] Loaded', bookshelf.value.length, 'books')
   }
 }
 
-// 供按钮调用的搜索方法（虽然计算属性是实时的，但提供显式方法符合用户习惯）
-function handleSearch() {
-  // 这里可以是重新加载数据，或者什么都不做因为计算属性已经处理了
-  // 为了给用户反馈，我们可以重新加载一次书架，确保数据是最新的
+// 刷新书架方法
+function refreshBookshelf() {
+  console.log('[Bookshelf] Refreshing bookshelf...')
   loadBookshelf()
 }
+
+// 供按钮调用的搜索方法
+function handleSearch() {
+  loadBookshelf()
+}
+
+// 暴露方法给父组件
+defineExpose({
+  refreshBookshelf
+})
 </script>
 
 <template>

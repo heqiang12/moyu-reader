@@ -1,4 +1,5 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios'
+import https from 'https'
 
 // HTTP 请求配置接口
 export interface HttpConfig {
@@ -7,6 +8,7 @@ export interface HttpConfig {
   retryDelay?: number
   headers?: Record<string, string>
   withCredentials?: boolean
+  httpsAgent?: https.Agent
 }
 
 // 默认配置
@@ -34,6 +36,10 @@ export class HttpClient {
       timeout: mergedConfig.timeout,
       headers: mergedConfig.headers,
       withCredentials: mergedConfig.withCredentials,
+      // 忽略 SSL 证书错误
+      httpsAgent: new https.Agent({  
+        rejectUnauthorized: false
+      }),
       transformRequest: [
         (data) => {
           // 转换请求数据
@@ -114,12 +120,55 @@ export class HttpClient {
   }
 
   // 获取原始 HTML 文本
-  async fetchHtml(url: string, config?: AxiosRequestConfig): Promise<string> {
-    const response = await this.get<string>(url, {
-      responseType: 'text',
+  // 获取原始 HTML 文本
+  async fetchHtml(url: string, config: AxiosRequestConfig = {}): Promise<string> {
+    const response = await this.get(url, {
       ...config,
+      responseType: 'arraybuffer', // 获取原始二进制数据
     })
-    return response.data
+    
+    // 自动检测编码
+    const buffer = response.data as any // ArrayBuffer
+    const headers = response.headers
+    let charset = 'utf-8'
+
+    // 1. 尝试从 Content-Type 头获取编码
+    const contentType = headers['content-type'] || headers['Content-Type']
+    if (contentType && typeof contentType === 'string') {
+      const match = contentType.match(/charset=([\w-]+)/i)
+      if (match) {
+        charset = match[1]
+      }
+    }
+
+    // 2. 如果头信息没有编码，或者为 utf-8 (可能是默认)，尝试从 HTML meta 标签获取
+    // 先用 utf-8 解码前 1024 字节来查找 meta
+    if (charset.toLowerCase() === 'utf-8' || !charset) {
+      try {
+        const textDecoder = new TextDecoder('utf-8')
+        const prefix = textDecoder.decode(new Uint8Array(buffer.slice(0, 1024)))
+        
+        // 匹配 <meta charset="gbk"> 或 <meta http-equiv="Content-Type" content="text/html; charset=gbk">
+        const metaMatch = prefix.match(/charset=["']?([\w-]+)/i)
+        if (metaMatch) {
+          const detected = metaMatch[1]
+          if (detected.toLowerCase() !== 'utf-8') {
+            charset = detected
+          }
+        }
+      } catch (e) {
+        // 忽略检测错误
+      }
+    }
+
+    // 3. 解码
+    try {
+      const decoder = new TextDecoder(charset)
+      return decoder.decode(new Uint8Array(buffer))
+    } catch (e) {
+      console.warn(`Encoding decode failed (${charset}), fallback to utf-8`, e)
+      return new TextDecoder('utf-8').decode(new Uint8Array(buffer))
+    }
   }
 
   // 获取 JSON 数据
@@ -131,7 +180,7 @@ export class HttpClient {
   }
 
   // 下载文件
-  async downloadFile(url: string, savePath: string, onProgress?: (percent: number) => void): Promise<void> {
+  async downloadFile(url: string, savePath: string, onProgress?: (percent: number) => void): Promise<ArrayBuffer> {
     const response = await this.instance.get<ArrayBuffer>(url, {
       responseType: 'arraybuffer',
       onDownloadProgress: (progressEvent) => {

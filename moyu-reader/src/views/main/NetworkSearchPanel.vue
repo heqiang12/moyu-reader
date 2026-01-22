@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onUnmounted } from 'vue'
 import type { SearchBook } from '../../../core/types'
 
 // 状态
@@ -7,32 +7,187 @@ const keyword = ref('')
 const isSearching = ref(false)
 const searchResults = ref<SearchBook[]>([])
 const hasSearched = ref(false)
+let searchTimeout: ReturnType<typeof setTimeout> | null = null
+let progressCheckInterval: ReturnType<typeof setInterval> | null = null // 用于监控进度的定时器
+
+// 用于去重的 Set
+const seenBooks = new Set<string>()
+
+// 最后一次收到进度的时间
+let lastProgressTime = Date.now()
+
+// 添加去重逻辑的进度回调
+const onProgress = (results: any[]) => {
+  // 更新最后收到进度的时间
+  lastProgressTime = Date.now()
+  console.log('[SEARCH-FRONTEND] Received progress:', results.length, 'books')
+  
+  // 空数组表示一个批次完成或搜索结束标记
+  if (results.length === 0) {
+    console.log('[SEARCH-FRONTEND] Received empty progress (batch/session end marker)')
+    return
+  }
+  
+  // 过滤掉已经显示过的书籍（根据 bookUrl + sourceId 去重）
+  const newResults = results.filter(book => {
+    const key = `${book.bookUrl}::${book.sourceId}`
+    if (seenBooks.has(key)) {
+      console.log('[SEARCH-FRONTEND] Skipping duplicate:', book.name)
+      return false
+    }
+    seenBooks.add(key)
+    return true
+  })
+  
+  if (newResults.length > 0) {
+    searchResults.value = [...searchResults.value, ...newResults]
+    console.log('[SEARCH-FRONTEND] Added', newResults.length, 'new books, total:', searchResults.value.length)
+  }
+}
+
+const onComplete = (totalCount: number) => {
+  console.log('[SEARCH-FRONTEND] Search complete, total count:', totalCount, 'displayed:', searchResults.value.length)
+  
+  // 强制结束搜索状态
+  isSearching.value = false
+  clearSearchListeners()
+  
+  // 清理超时定时器
+  if (searchTimeout) {
+    clearTimeout(searchTimeout)
+    searchTimeout = null
+  }
+  
+  // 清理进度监控定时器
+  if (progressCheckInterval) {
+    clearInterval(progressCheckInterval)
+    progressCheckInterval = null
+  }
+}
+
+// Register listeners once on component mount
+function registerSearchListeners() {
+  const { electron } = window as any
+  if (!electron?.ipcRenderer) {
+    console.error('[SEARCH-FRONTEND] ipcRenderer not available')
+    return
+  }
+
+  const progressChannel = electron.ipcChannels.SEARCH_BOOKS_PROGRESS || 'books:search-progress'
+  const completeChannel = electron.ipcChannels.SEARCH_BOOKS_COMPLETE || 'books:search-complete'
+
+  console.log('[SEARCH-FRONTEND] Registering listeners:', progressChannel, completeChannel)
+  
+  electron.ipcRenderer.on(progressChannel, onProgress)
+  electron.ipcRenderer.on(completeChannel, onComplete)
+}
+
+// Clear listeners
+function clearSearchListeners() {
+  const { electron } = window as any
+  if (!electron?.ipcRenderer) return
+
+  const progressChannel = electron.ipcChannels.SEARCH_BOOKS_PROGRESS || 'books:search-progress'
+  const completeChannel = electron.ipcChannels.SEARCH_BOOKS_COMPLETE || 'books:search-complete'
+
+  electron.ipcRenderer.removeListener(progressChannel, onProgress)
+  electron.ipcRenderer.removeListener(completeChannel, onComplete)
+}
+
+// Register on mount
+registerSearchListeners()
+
+// Clean up on unmount
+onUnmounted(() => {
+  clearSearchListeners()
+  if (searchTimeout) {
+    clearTimeout(searchTimeout)
+  }
+  if (progressCheckInterval) {
+    clearInterval(progressCheckInterval)
+  }
+})
 
 // 搜索
 async function handleSearch() {
   if (!keyword.value.trim()) return
 
+  // 重置状态
   isSearching.value = true
   hasSearched.value = true
   searchResults.value = []
+  seenBooks.clear() // 清理去重 Set
+  lastProgressTime = Date.now() // 重置最后进度时间
 
   try {
     const { electron } = window as any
     if (electron?.ipcRenderer) {
-      // 调用主进程搜索
       const channel = electron.ipcChannels.SEARCH_BOOKS || 'books:search'
-      // ALERT FOR DEBUGGING
-      // alert('Start searching via: ' + channel) 
-      console.log('Searching via IPC:', channel, 'Keyword:', keyword.value.trim())
       
-      const results = await electron.ipcRenderer.invoke(channel, keyword.value.trim())
-      searchResults.value = results
+      console.log('[SEARCH-FRONTEND] Starting search:', keyword.value.trim())
+      
+      // 清理之前的超时
+      if (searchTimeout) {
+        clearTimeout(searchTimeout)
+      }
+      
+      // 发起搜索 (结果通过已注册的事件流式返回)
+      electron.ipcRenderer.invoke(channel, keyword.value.trim())
+        .then((allResults: SearchBook[]) => {
+          console.log('[SEARCH-FRONTEND] Invoke returned:', allResults?.length || 0, 'results')
+        })
+        .catch((e: any) => {
+          console.error('[SEARCH-FRONTEND] Search invoke error:', e)
+          isSearching.value = false
+        })
+      
+      // 启动进度监控定时器
+      let progressCheckInterval: ReturnType<typeof setInterval> | null = null
+      
+      // 每 3 秒检查一次进度
+      progressCheckInterval = setInterval(() => {
+        if (!isSearching.value) {
+          if (progressCheckInterval) {
+            clearInterval(progressCheckInterval)
+            progressCheckInterval = null
+          }
+          return
+        }
+        
+        const timeSinceLastProgress = Date.now() - lastProgressTime
+        
+        // 如果超过 12 秒没有收到任何进度，强制结束搜索
+        if (timeSinceLastProgress > 12000) {
+          console.log('[SEARCH-FRONTEND] No progress for 12s, forcing complete')
+          if (progressCheckInterval) {
+            clearInterval(progressCheckInterval)
+            progressCheckInterval = null
+          }
+          isSearching.value = false
+        } else {
+          console.log('[SEARCH-FRONTEND] Still waiting for progress:', timeSinceLastProgress, 'ms')
+        }
+      }, 3000)
+      
+      // 总超时保护：50 秒后强制结束（作为兜底）
+      searchTimeout = setTimeout(() => {
+        console.log('[SEARCH-FRONTEND] Total timeout (50s) reached')
+        if (progressCheckInterval) {
+          clearInterval(progressCheckInterval)
+          progressCheckInterval = null
+        }
+        if (isSearching.value) {
+          isSearching.value = false
+        }
+      }, 50000)
+      
+    } else {
+      console.error('[SEARCH-FRONTEND] ipcRenderer not available')
+      isSearching.value = false
     }
   } catch (e: any) {
-    console.error('Search failed:', e)
-    console.error('Error details:', e.message, e.stack)
+    console.error('[SEARCH-FRONTEND] Search failed:', e)
     alert(`Search failed: ${e.message || 'Unknown error'}`)
-  } finally {
     isSearching.value = false
   }
 }
@@ -105,7 +260,7 @@ function formatIntro(intro?: string) {
       <div v-else-if="searchResults.length > 0" class="results-list">
         <div v-for="book in searchResults" :key="book.bookUrl + book.sourceId" class="book-card">
           <div class="book-cover">
-            <img v-if="book.coverUrl" :src="book.coverUrl" alt="cover" @error="$event.target.style.display='none'" />
+            <img v-if="book.coverUrl" :src="book.coverUrl" alt="cover" @error="($event.target as HTMLImageElement).style.display='none'" />
             <div v-else class="no-cover">无封面</div>
           </div>
           <div class="book-info">
