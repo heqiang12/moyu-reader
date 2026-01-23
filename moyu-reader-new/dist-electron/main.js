@@ -39753,9 +39753,71 @@ class LegadoEngine {
         return mock;
       }
     }
+    let net;
+    try {
+      const electron2 = require("electron");
+      net = electron2.net;
+    } catch (e) {
+      console.warn("[Engine] electron.net not available, falling back to axios");
+    }
+    if (!net) {
+      return this.fetchPageAxios(url, options);
+    }
+    return new Promise((resolve, reject) => {
+      const method = options.method || "GET";
+      const request = net.request({
+        method,
+        url,
+        redirect: "follow"
+      });
+      request.setHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+      if (!options.headers?.["Referer"]) ;
+      if (options.headers) {
+        for (const [key, value] of Object.entries(options.headers)) {
+          if (value) request.setHeader(key, value);
+        }
+      }
+      if (method === "POST" && !request.getHeader("Content-Type")) {
+        request.setHeader("Content-Type", "application/x-www-form-urlencoded");
+      }
+      request.on("response", (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => {
+          const buffer = Buffer.concat(chunks);
+          let charset = "utf-8";
+          const contentType = response.headers["content-type"];
+          if (contentType && Array.isArray(contentType) && contentType[0].includes("charset=")) {
+            charset = contentType[0].split("charset=")[1].trim();
+          } else if (typeof contentType === "string" && contentType.includes("charset=")) {
+            charset = contentType.split("charset=")[1].trim();
+          }
+          if (url.includes("80zw") || url.includes("qiushu") || this.source.bookSourceUrl && this.source.bookSourceUrl.includes("80zw")) {
+            charset = "gbk";
+          }
+          let decoded;
+          if (/gbk|gb2312/i.test(charset)) {
+            decoded = libExports.decode(buffer, "gbk");
+          } else {
+            decoded = buffer.toString();
+          }
+          console.log(`[Engine] Response Length: ${decoded.length}`);
+          resolve(decoded);
+        });
+      });
+      request.on("error", (error) => {
+        console.error(`[Engine] Net Error: ${error.message}`);
+        reject(error);
+      });
+      if (options.data) {
+        request.write(options.data);
+      }
+      request.end();
+    });
+  }
+  async fetchPageAxios(url, options) {
     const headers = {
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
-      "Referer": this.source.bookSourceUrl || url,
       ...options.headers
     };
     if (options.method === "POST" && !headers["Content-Type"]) {
@@ -39783,7 +39845,7 @@ class LegadoEngine {
       }
       return response.data.toString();
     } catch (e) {
-      console.error(`[Engine] Network Error: ${e}`);
+      console.error(`[Engine] Axios Error: ${e}`);
       return "";
     }
   }
@@ -40192,25 +40254,37 @@ electron.ipcMain.handle("source:check", async (event, source) => {
   const start = Date.now();
   try {
     const engine = new LegadoEngine(source);
-    let valid = false;
-    if (source.searchUrl) {
-      const results = await engine.search("我的");
-      valid = results.length >= 0;
-    } else if (source.exploreUrl) {
-      valid = true;
-    } else {
-      valid = true;
+    let currentStep = "Search";
+    const results = await engine.search("我的");
+    if (!results || results.length === 0) {
+      throw new Error("Search found minimal results or failed");
+    }
+    currentStep = "TOC";
+    const firstBook = results[0];
+    if (!firstBook.url) throw new Error("First search result has no URL");
+    const chapters = await engine.getToc(firstBook.url);
+    if (!chapters || chapters.length === 0) {
+      throw new Error("Table of Contents is empty");
+    }
+    currentStep = "Content";
+    const firstChapter = chapters[0];
+    if (!firstChapter.url) throw new Error("First chapter has no URL");
+    const content = await engine.getContent(firstChapter.url);
+    if (!content || content.length < 50) {
+      throw new Error("Content too short or empty");
     }
     const latency = Date.now() - start;
     return {
-      status: valid ? "valid" : "invalid",
-      latency
+      status: "valid",
+      latency,
+      message: `OK: ${results.length} books, ${chapters.length} chapters`
     };
   } catch (e) {
     console.error("[Main] Source Check Failed:", e);
     return {
       status: "invalid",
-      latency: 0
+      latency: 0,
+      message: `${e.message || e}`
     };
   }
 });

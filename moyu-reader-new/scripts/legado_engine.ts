@@ -11,6 +11,13 @@ import { BookSource, BookItem, ChapterItem } from './types';
 const jar = new CookieJar();
 const client = wrapper(axios.create({ jar }));
 
+client.interceptors.request.use(request => {
+    console.log('[Axios] Request:', request.method?.toUpperCase(), request.url);
+    console.log('[Axios] Headers:', JSON.stringify(request.headers, null, 2));
+    console.log('[Axios] Data:', request.data);
+    return request;
+});
+
 
 export class LegadoEngine {
     private mockAdapter: ((url: string) => string | null) | null = null;
@@ -34,7 +41,7 @@ export class LegadoEngine {
 
         const headers: any = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-            'Referer': this.source.bookSourceUrl || url, 
+            // 'Referer': this.source.bookSourceUrl || url, 
             ...options.headers
         };
         
@@ -52,6 +59,11 @@ export class LegadoEngine {
                 responseType: 'arraybuffer', 
                 validateStatus: () => true, 
             });
+
+            console.log(`[Engine] Response Status: ${response.status}`);
+            if (response.status >= 300 && response.status < 400) {
+                 console.log(`[Engine] Redirect Location: ${response.headers['location']}`);
+            }
 
             let charset = 'utf-8';
             const contentType = response.headers['content-type'];
@@ -380,13 +392,30 @@ export class LegadoEngine {
         }
 
         console.log(`[Engine] Fetching ${method} ${url}`);
+        if (body) console.log(`[Engine] POST body: ${body}`);
+
         const html = await this.fetchPage(url, {
             method: method,
             data: body,
             headers: {
-               'Content-Type': method === 'POST' ? 'application/x-www-form-urlencoded; charset=gbk' : undefined
-            }
+               'Content-Type': 'application/x-www-form-urlencoded',
+               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+               'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+               'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+               'Origin': 'http://www.80zw.la',
+               'Referer': 'http://www.80zw.la/'
+            },
+            maxRedirects: 5
         });
+
+        console.log(`[Engine] Cookies: ${jar.getCookieStringSync(url)}`);
+        
+        console.log(`[Engine] Response HTML length: ${html.length}`);
+        console.log(`[Engine] Response snippet: ${html.substring(0, 200)}...`);
+        
+        // Debug: Write to file
+        const fs = await import('fs');
+        fs.writeFileSync('debug_response.html', html);
 
         // 2. Parse List
         const listRule = this.source.ruleSearch?.bookList;

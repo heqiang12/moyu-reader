@@ -64,31 +64,46 @@ ipcMain.handle('source:check', async (event, source: BookSource) => {
     const start = Date.now();
     try {
         const engine = new LegadoEngine(source);
-        // Try to verify by searching for a common keyword or getting homepage
-        // Since verify usually implies search capability, let's try a search if searchUrl exists
-        let valid = false;
+        let currentStep = 'Search';
         
-        if (source.searchUrl) {
-           const results = await engine.search('我的'); // General keyword
-           valid = results.length >= 0; // Even 0 results means the parse didn't throw
-        } else if (source.exploreUrl) {
-           // TODO: Implement explore check
-           valid = true;
-        } else {
-           // Just check connectivity
-           valid = true; // Simplified for now
+        // 1. Search Verification
+        const results = await engine.search('我的');
+        if (!results || results.length === 0) {
+            throw new Error('Search found minimal results or failed');
         }
         
+        // 2. TOC Verification
+        currentStep = 'TOC';
+        const firstBook = results[0];
+        if (!firstBook.url) throw new Error('First search result has no URL');
+        
+        const chapters = await engine.getToc(firstBook.url);
+        if (!chapters || chapters.length === 0) {
+            throw new Error('Table of Contents is empty');
+        }
+        
+        // 3. Content Verification
+        currentStep = 'Content';
+        const firstChapter = chapters[0];
+        if (!firstChapter.url) throw new Error('First chapter has no URL');
+        
+        const content = await engine.getContent(firstChapter.url);
+        if (!content || content.length < 50) { // arbitrary length check
+            throw new Error('Content too short or empty');
+        }
+
         const latency = Date.now() - start;
         return {
-            status: valid ? 'valid' : 'invalid',
-            latency
+            status: 'valid',
+            latency,
+            message: `OK: ${results.length} books, ${chapters.length} chapters`
         };
-    } catch (e) {
+    } catch (e: any) {
         console.error('[Main] Source Check Failed:', e);
         return {
             status: 'invalid',
-            latency: 0
+            latency: 0,
+            message: `${e.message || e}`
         };
     }
 });

@@ -32,17 +32,98 @@ export class LegadoEngine {
             }
         }
 
+        // Dynamic import to support both Node scripts (debugging) and Electron Main
+        let net: any;
+        try {
+            const electron = require('electron');
+            net = electron.net;
+        } catch (e) {
+            console.warn('[Engine] electron.net not available, falling back to axios');
+        }
+
+        if (!net) {
+             // Fallback for debug scripts
+             return this.fetchPageAxios(url, options);
+        }
+
+        return new Promise((resolve, reject) => {
+            const method = options.method || 'GET';
+            const request = net.request({
+                method,
+                url,
+                redirect: 'follow'
+            });
+
+            // Default Headers (Mimic Browser)
+            request.setHeader('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+            if (!options.headers?.['Referer']) {
+               // Logic to set referer? Or default?
+               // net.request manages some headers.
+            }
+            
+            if (options.headers) {
+                for (const [key, value] of Object.entries(options.headers)) {
+                    if (value) request.setHeader(key, value as string);
+                }
+            }
+
+            // Auto-fix Content-Type for POST
+            if (method === 'POST' && !request.getHeader('Content-Type')) {
+                request.setHeader('Content-Type', 'application/x-www-form-urlencoded');
+            }
+
+            request.on('response', (response: any) => {
+                const chunks: Buffer[] = [];
+                response.on('data', (chunk: Buffer) => chunks.push(chunk));
+                response.on('end', () => {
+                    const buffer = Buffer.concat(chunks);
+                    let charset = 'utf-8';
+                    const contentType = response.headers['content-type'];
+                    if (contentType && Array.isArray(contentType) && contentType[0].includes('charset=')) {
+                        charset = contentType[0].split('charset=')[1].trim();
+                    } else if (typeof contentType === 'string' && contentType.includes('charset=')) {
+                        charset = contentType.split('charset=')[1].trim();
+                    }
+
+                    // Heuristic
+                   if (url.includes('80zw') || url.includes('qiushu') || (this.source.bookSourceUrl && this.source.bookSourceUrl.includes('80zw'))) {
+                        charset = 'gbk';
+                    }
+
+                    let decoded: string;
+                    if (/gbk|gb2312/i.test(charset)) {
+                        decoded = iconv.decode(buffer, 'gbk');
+                    } else {
+                        decoded = buffer.toString();
+                    }
+                    console.log(`[Engine] Response Length: ${decoded.length}`);
+                    resolve(decoded);
+                });
+            });
+
+            request.on('error', (error: any) => {
+                console.error(`[Engine] Net Error: ${error.message}`);
+                reject(error);
+            });
+
+            if (options.data) {
+                request.write(options.data);
+            }
+            
+            request.end();
+        });
+    }
+
+    private async fetchPageAxios(url: string, options: AxiosRequestConfig): Promise<string> {
+        // ... (Existing Axios Logic for fallback) ...
         const headers: any = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-            'Referer': this.source.bookSourceUrl || url, 
             ...options.headers
         };
-        
         // Auto-fix GBK POST
         if (options.method === 'POST' && !headers['Content-Type']) {
             headers['Content-Type'] = 'application/x-www-form-urlencoded';
         }
-
         try {
             const response = await client({
                 url,
@@ -58,18 +139,15 @@ export class LegadoEngine {
             if (contentType && contentType.includes('charset=')) {
                 charset = contentType.split('charset=')[1].trim();
             }
-            
-            // Heuristic Charset
             if (url.includes('80zw') || url.includes('qiushu') || (this.source.bookSourceUrl && this.source.bookSourceUrl.includes('80zw'))) {
                 charset = 'gbk';
             }
-
             if (/gbk|gb2312/i.test(charset)) {
                 return iconv.decode(response.data, 'gbk');
             }
             return response.data.toString();
         } catch (e) {
-            console.error(`[Engine] Network Error: ${e}`);
+            console.error(`[Engine] Axios Error: ${e}`);
             return '';
         }
     }
