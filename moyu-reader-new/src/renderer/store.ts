@@ -19,12 +19,16 @@ export interface BookSource {
 interface StoreState {
     sources: BookSource[];
     bookshelf: any[];
+    currentBook?: any;
+    chapters: any[];
     initialized: boolean;
 }
 
 export const store = reactive<StoreState>({
     sources: [],
     bookshelf: [],
+    currentBook: undefined,
+    chapters: [],
     initialized: false
 });
 
@@ -123,5 +127,57 @@ export const removeFromShelf = async (bookUrl: string) => {
     if (index !== -1) {
         store.bookshelf.splice(index, 1);
         await saveShelf();
+    }
+};
+
+// --- Book Detail Actions ---
+
+export const setCurrentBook = (book: any) => {
+    store.currentBook = book;
+    store.chapters = []; // Reset chapters on book switch
+};
+
+export const fetchChapters = async (bookUrl: string) => {
+    if (!store.currentBook) return;
+    
+    // Helper to normalize strings (remove all whitespace and lower case)
+    const normalize = (str: string) => str.replace(/\s+/g, '').toLowerCase();
+
+    // Find the source for this book
+    const rawTargetName = store.currentBook.sourceName;
+    const targetName = normalize(rawTargetName);
+    
+    // Log available sources for debugging
+    const validSources = store.sources.map(s => s.bookSourceName);
+    // console.log('[Store] Available sources:', validSources);
+
+    const source = store.sources.find(s => normalize(s.bookSourceName) === targetName);
+    
+    console.log(`[Store] fetchChapters: target='${rawTargetName}' -> norm='${targetName}'`);
+
+    if (!source) {
+        console.error('[Store] Source match failed!');
+        console.error(`[Store] Target: [${rawTargetName}] (len: ${rawTargetName.length})`);
+        console.error(`[Store] Available Candidates:`, store.sources.map(s => `[${s.bookSourceName}]`));
+        return;
+    }
+
+    try {
+        console.log(`[Store] Fetching chapters from ${source.bookSourceName}...`);
+        // @ts-ignore
+        const chapters = await window.electronAPI.getBookToc(JSON.parse(JSON.stringify(source)), bookUrl);
+        
+        console.log(`[Store] getBookToc result:`, chapters ? `${chapters.length} items` : 'null');
+
+        if (chapters && Array.isArray(chapters)) {
+            store.chapters = chapters;
+            console.log(`[Store] Loaded ${chapters.length} chapters.`);
+        } else {
+            console.warn('[Store] No chapters returned or invalid format');
+            store.chapters = [];
+        }
+    } catch (e: any) {
+        console.error('[Store] Failed to fetch chapters:', e.message);
+        store.chapters = [];
     }
 };

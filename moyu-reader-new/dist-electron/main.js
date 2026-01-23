@@ -40623,6 +40623,17 @@ electron.ipcMain.handle("source:search", async (event, source, keyword) => {
     throw e;
   }
 });
+electron.ipcMain.handle("book:toc", async (event, source, url) => {
+  try {
+    console.log(`[Main] Fetching TOC for ${url}`);
+    const engine = new LegadoEngine(source);
+    const chapters = await engine.getToc(url);
+    return chapters;
+  } catch (e) {
+    console.error(`[Main] TOC failed for ${url}:`, e.message);
+    throw e;
+  }
+});
 electron.ipcMain.handle("source:import-url", async (_event, url) => {
   try {
     console.log(`[Main] Importing source from URL: ${url}`);

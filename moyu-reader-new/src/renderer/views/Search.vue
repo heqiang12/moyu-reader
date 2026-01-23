@@ -1,7 +1,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { store, addToShelf } from '../store';
+import { store, addToShelf, setCurrentBook } from '../store';
 
 const searchQuery = ref('');
 const isSearching = ref(false);
@@ -106,6 +106,7 @@ const isInShelf = (bookUrl: string) => {
             <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 <div v-for="(book, index) in searchResults" :key="index"
                     class="group relative bg-white dark:bg-slate-800 rounded-xl p-4 shadow-sm hover:shadow-lg transition-all ring-1 ring-slate-900/5 dark:ring-white/5 cursor-pointer flex gap-4 overflow-hidden"
+                    @click="setCurrentBook(book)"
                 >
                     <!-- Cover (Uses simple placeholder if no cover) -->
                     <div class="w-16 h-24 flex-shrink-0 bg-slate-200 dark:bg-slate-700 rounded-md overflow-hidden relative group-hover:scale-105 transition-transform duration-300">

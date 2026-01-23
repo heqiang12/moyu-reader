@@ -1,11 +1,19 @@
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import SourceManager from './views/SourceManager.vue';
 import Search from './views/Search.vue';
 import Bookshelf from './views/Bookshelf.vue';
+import BookDetail from './views/BookDetail.vue';
+import { store, setCurrentBook, loadSources } from './store';
 
 const activeTab = ref('bookshelf');
+
+onMounted(async () => {
+    if (!store.initialized) {
+        await loadSources();
+    }
+});
 </script>
 
 <template>
@@ -22,36 +30,45 @@ const activeTab = ref('bookshelf');
 
         <!-- Navigation -->
         <nav class="flex-1 space-y-1 no-drag">
-            <button @click="activeTab = 'bookshelf'" 
-                :class="[
-                    'w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group',
-                    activeTab === 'bookshelf' 
-                        ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium' 
-                        : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/50'
-                ]">
-                <span :class="activeTab === 'bookshelf' ? 'i-carbon-notebook' : 'i-carbon-notebook'">📚</span>
-                <span>书架</span>
+            <!-- Back Button (only when in detail view) -->
+            <button v-if="store.currentBook" @click="setCurrentBook(undefined)"
+                class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/50 transition-all duration-200">
+                <span>⬅️</span>
+                <span>返回列表</span>
             </button>
-            <button @click="activeTab = 'search'" 
-                 :class="[
-                    'w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group',
-                    activeTab === 'search' 
-                        ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium' 
-                        : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/50'
-                ]">
-                <span>🔍</span>
-                <span>智能搜索</span>
-            </button>
-            <button @click="activeTab = 'sources'"
-                 :class="[
-                    'w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group',
-                    activeTab === 'sources' 
-                        ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium' 
-                        : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/50'
-                ]">
-                 <span>🌐</span>
-                 <span>书源管理</span>
-            </button>
+
+            <template v-else>
+                <button @click="activeTab = 'bookshelf'" 
+                    :class="[
+                        'w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group',
+                        activeTab === 'bookshelf' 
+                            ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium' 
+                            : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/50'
+                    ]">
+                    <span :class="activeTab === 'bookshelf' ? 'i-carbon-notebook' : 'i-carbon-notebook'">📚</span>
+                    <span>书架</span>
+                </button>
+                <button @click="activeTab = 'search'" 
+                    :class="[
+                        'w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group',
+                        activeTab === 'search' 
+                            ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium' 
+                            : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/50'
+                    ]">
+                    <span>🔍</span>
+                    <span>智能搜索</span>
+                </button>
+                <button @click="activeTab = 'sources'"
+                    :class="[
+                        'w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group',
+                        activeTab === 'sources' 
+                            ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium' 
+                            : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/50'
+                    ]">
+                    <span>🌐</span>
+                    <span>书源管理</span>
+                </button>
+            </template>
         </nav>
 
         <!-- User/Settings -->
@@ -73,7 +90,11 @@ const activeTab = ref('bookshelf');
 
         <!-- Content Slot -->
         <div class="flex-1 overflow-auto p-8 pt-12">
-             <div v-if="activeTab === 'bookshelf'" class="h-full">
+             <div v-if="store.currentBook" class="h-full">
+                 <BookDetail />
+             </div>
+
+             <div v-else-if="activeTab === 'bookshelf'" class="h-full">
                  <Bookshelf />
              </div>
 

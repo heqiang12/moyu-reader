@@ -7,7 +7,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     saveSources: (sources: any[]) => ipcRenderer.invoke('source:save', sources),
     searchSource: (source: any, keyword: string) => ipcRenderer.invoke('source:search', source, keyword),
     loadShelf: () => ipcRenderer.invoke('shelf:load'),
-    saveShelf: (books: any[]) => ipcRenderer.invoke('shelf:save', books)
+    saveShelf: (books: any[]) => ipcRenderer.invoke('shelf:save', books),
+    getBookToc: (source: any, url: string) => ipcRenderer.invoke('book:toc', source, url)
 });
 
 console.log('Preload script loaded');

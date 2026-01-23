@@ -1,7 +1,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { store, loadShelf, removeFromShelf } from '../store';
+import { store, loadShelf, removeFromShelf, setCurrentBook } from '../store';
 
 onMounted(async () => {
     // Ensure shelf is loaded
@@ -17,8 +17,7 @@ const handleRemove = async (book: any) => {
 };
 
 const openReader = (book: any) => {
-    alert(`Coming Soon: Open Reader for ${book.name}`);
-    // Future: Navigation to Reader
+    setCurrentBook(book);
 };
 
 </script>

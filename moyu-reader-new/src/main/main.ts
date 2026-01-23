@@ -173,6 +173,19 @@ ipcMain.handle('source:search', async (event, source: BookSource, keyword: strin
         throw e;
     }
 });
+
+// TOC functionality
+ipcMain.handle('book:toc', async (event, source: BookSource, url: string) => {
+    try {
+        console.log(`[Main] Fetching TOC for ${url}`);
+        const engine = new LegadoEngine(source);
+        const chapters = await engine.getToc(url);
+        return chapters;
+    } catch (e: any) {
+        console.error(`[Main] TOC failed for ${url}:`, e.message);
+        throw e;
+    }
+});
 // Import source from URL
 ipcMain.handle('source:import-url', async (_event, url: string) => {
     try {
