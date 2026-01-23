@@ -1,53 +1,17 @@
-
+```
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import { store, loadSources, saveSources, addSource, updateSource, removeSources, BookSource } from '../store';
 
-interface BookSource {
-  bookSourceName: string;
-  bookSourceUrl: string;
-  bookSourceGroup?: string;
-  enabled: boolean;
-  status?: 'valid' | 'invalid' | 'slow' | 'checking';
-  latency?: number;
-  message?: string; // New field for detailed status
-  [key: string]: any;
-}
-
-const sources = ref<BookSource[]>([]);
+// Bind to store
+const sources = computed(() => store.sources);
 
 // Initialize Persistence
 onMounted(async () => {
-    try {
-        // @ts-ignore
-        const saved = await window.electronAPI.loadSources();
-        if (saved && saved.length > 0) {
-            sources.value = saved;
-        } else {
-             // Init with default if empty
-             sources.value = [
-                  {
-                      bookSourceName: 'JSONPlaceholder API',
-                      bookSourceUrl: 'https://jsonplaceholder.typicode.com',
-                      bookSourceGroup: 'Dev',
-                      enabled: true,
-                      status: 'valid',
-                      latency: 45
-                  }
-             ];
-        }
-    } catch(e) {
-        console.error('Failed to load sources', e);
+    if (!store.initialized) {
+        await loadSources();
     }
 });
-
-const saveSources = async () => {
-    try {
-        // @ts-ignore
-        await window.electronAPI.saveSources(JSON.parse(JSON.stringify(sources.value)));
-    } catch(e) {
-        console.error('Failed to save sources', e);
-    }
-};
 
 // Selection State
 const selectedIndices = ref<Set<number>>(new Set());
@@ -81,18 +45,15 @@ const toggleSelectAll = () => {
 const deleteSelected = async () => {
     if (!confirm(`确定要删除选中的 ${selectedIndices.value.size} 个书源吗？`)) return;
     
-    // Convert to array and sort descending to delete safely
-    const indices = Array.from(selectedIndices.value).sort((a, b) => b - a);
-    indices.forEach(i => {
-        sources.value.splice(i, 1);
-    });
+    // Sort descending to delete safely
+    const indices = Array.from(selectedIndices.value);
+    await removeSources(indices);
     selectedIndices.value.clear();
-    await saveSources();
 };
 
 const batchEnable = async (enable: boolean) => {
     selectedIndices.value.forEach(i => {
-        sources.value[i].enabled = enable;
+        store.sources[i].enabled = enable;
     });
     await saveSources();
 };
@@ -100,7 +61,7 @@ const batchEnable = async (enable: boolean) => {
 const openEditModal = (index: number) => {
     editingIndex.value = index;
     // Format JSON for editing
-    editContent.value = JSON.stringify(sources.value[index], null, 2);
+    editContent.value = JSON.stringify(store.sources[index], null, 2);
     showEditModal.value = true;
 };
 
@@ -109,12 +70,11 @@ const saveEdit = async () => {
         const json = JSON.parse(editContent.value);
         if (editingIndex.value !== -1) {
             // Update existing
-            sources.value[editingIndex.value] = {
+            await updateSource(editingIndex.value, {
                 ...json,
                 status: undefined, // Reset status on edit
                 latency: undefined
-            };
-            await saveSources();
+            });
         }
         showEditModal.value = false;
         editingIndex.value = -1;
@@ -124,22 +84,23 @@ const saveEdit = async () => {
 };
 
 const checkSource = async (index: number) => {
-    sources.value[index].status = 'checking';
-    sources.value[index].latency = undefined;
-    sources.value[index].message = '正在全链路校验...';
+    const source = store.sources[index];
+    source.status = 'checking';
+    source.latency = undefined;
+    source.message = '正在全链路校验...';
     
     try {
         // @ts-ignore
-        const result = await window.electronAPI.checkSource(JSON.parse(JSON.stringify(sources.value[index])));
+        const result = await window.electronAPI.checkSource(JSON.parse(JSON.stringify(source)));
         console.log('Check Result:', result);
         
-        sources.value[index].status = result.status;
-        sources.value[index].latency = result.latency;
-        sources.value[index].message = result.message; // Show backend message
+        source.status = result.status;
+        source.latency = result.latency;
+        source.message = result.message; // Show backend message
     } catch (e) {
         console.error('Source verification failed:', e);
-        sources.value[index].status = 'invalid';
-        sources.value[index].message = (e as Error).message;
+        source.status = 'invalid';
+        source.message = (e as Error).message;
     }
 };
 
@@ -176,17 +137,13 @@ const importSource = async () => {
                 status: 'valid', 
                 ...item
             };
-            sources.value.unshift(newSource);
+            await addSource(newSource);
             addedCount++;
         }
         
         showImportModal.value = false;
         importUrl.value = '';
         
-        if (addedCount > 0) {
-            await saveSources();
-        }
-
         // Auto-check the first added source if it was a single import
         if (addedCount === 1) {
             checkSource(0);

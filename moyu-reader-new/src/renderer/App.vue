@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import SourceManager from './views/SourceManager.vue';
+import Search from './views/Search.vue';
 
 const activeTab = ref('bookshelf');
 </script>
@@ -89,18 +90,8 @@ const activeTab = ref('bookshelf');
                  </div>
              </div>
 
-             <div v-else-if="activeTab === 'search'" class="animate-fade-in">
-                 <div class="max-w-2xl mx-auto mt-20 text-center space-y-8">
-                     <h2 class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-500 to-purple-500">
-                         全网搜索
-                     </h2>
-                     <div class="relative group">
-                         <div class="absolute -inset-1 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full blur opacity-20 group-hover:opacity-40 transition duration-500"></div>
-                         <input type="text" placeholder="搜索书名或作者..." 
-                             class="relative w-full px-6 py-4 bg-white dark:bg-slate-800 rounded-full shadow-xl border-0 ring-1 ring-slate-900/5 focus:ring-2 focus:ring-indigo-500 outline-none text-lg transition-all placeholder:text-slate-400"
-                         />
-                     </div>
-                 </div>
+             <div v-else-if="activeTab === 'search'" class="h-full">
+                 <Search />
              </div>
 
              <div v-else class="h-full">

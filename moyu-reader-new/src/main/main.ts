@@ -139,6 +139,19 @@ ipcMain.handle('source:check', async (event, source: BookSource) => {
         };
     }
 });
+
+// Search functionality
+ipcMain.handle('source:search', async (event, source: BookSource, keyword: string) => {
+    try {
+        // console.log(`[Main] Searching "${keyword}" in ${source.bookSourceName}`);
+        const engine = new LegadoEngine(source);
+        const results = await engine.search(keyword);
+        return results;
+    } catch (e: any) {
+        console.error(`[Main] Search failed for ${source.bookSourceName}:`, e.message);
+        throw e;
+    }
+});
 // Import source from URL
 ipcMain.handle('source:import-url', async (_event, url: string) => {
     try {

@@ -40596,6 +40596,16 @@ electron.ipcMain.handle("source:check", async (event, source) => {
     };
   }
 });
+electron.ipcMain.handle("source:search", async (event, source, keyword) => {
+  try {
+    const engine = new LegadoEngine(source);
+    const results = await engine.search(keyword);
+    return results;
+  } catch (e) {
+    console.error(`[Main] Search failed for ${source.bookSourceName}:`, e.message);
+    throw e;
+  }
+});
 electron.ipcMain.handle("source:import-url", async (_event, url) => {
   try {
     console.log(`[Main] Importing source from URL: ${url}`);
