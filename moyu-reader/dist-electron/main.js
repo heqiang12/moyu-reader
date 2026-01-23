@@ -8,11 +8,15 @@ import process$1 from "node:process";
 import path$1 from "node:path";
 import require$$0$7, { promisify, isDeepStrictEqual } from "node:util";
 import fs$1 from "node:fs";
-import crypto$1 from "node:crypto";
+import crypto from "node:crypto";
 import require$$0$3 from "node:assert";
 import os from "node:os";
 import require$$6$2 from "node:events";
 import require$$0$5 from "node:stream";
+import * as http from "http";
+import http__default from "http";
+import * as https from "https";
+import https__default from "https";
 import require$$0$4 from "buffer";
 import require$$1$3 from "string_decoder";
 import require$$0$6 from "node:net";
@@ -30,14 +34,10 @@ import require$$1$5 from "node:console";
 import require$$0$a from "node:fs/promises";
 import require$$2$6 from "node:timers";
 import require$$1$6 from "node:dns";
-import * as vm from "vm";
-import vm__default from "vm";
+import vm from "vm";
 import require$$1$7 from "util";
 import stream, { Readable } from "stream";
-import require$$3$4 from "http";
-import https from "https";
-import * as crypto from "crypto";
-import crypto__default from "crypto";
+import require$$8$1 from "crypto";
 import http2 from "http2";
 import require$$4$3 from "assert";
 import require$$1$8 from "tty";
@@ -4138,7 +4138,7 @@ function requireSchemes() {
     urnComponent.nss = (uuidComponent.uuid || "").toLowerCase();
     return urnComponent;
   }
-  const http = (
+  const http3 = (
     /** @type {SchemeHandler} */
     {
       scheme: "http",
@@ -4151,7 +4151,7 @@ function requireSchemes() {
     /** @type {SchemeHandler} */
     {
       scheme: "https",
-      domainHost: http.domainHost,
+      domainHost: http3.domainHost,
       parse: httpParse,
       serialize: httpSerialize
     }
@@ -4195,7 +4195,7 @@ function requireSchemes() {
   const SCHEMES = (
     /** @type {Record<SchemeName, SchemeHandler>} */
     {
-      http,
+      http: http3,
       https: https2,
       ws,
       wss,
@@ -15709,8 +15709,8 @@ class Conf {
     }
     try {
       const initializationVector = data2.slice(0, 16);
-      const password = crypto$1.pbkdf2Sync(this.#encryptionKey, initializationVector.toString(), 1e4, 32, "sha512");
-      const decipher = crypto$1.createDecipheriv(encryptionAlgorithm, password, initializationVector);
+      const password = crypto.pbkdf2Sync(this.#encryptionKey, initializationVector.toString(), 1e4, 32, "sha512");
+      const decipher = crypto.createDecipheriv(encryptionAlgorithm, password, initializationVector);
       const slice2 = data2.slice(17);
       const dataUpdate = typeof slice2 === "string" ? stringToUint8Array(slice2) : slice2;
       return uint8ArrayToString(concatUint8Arrays([decipher.update(dataUpdate), decipher.final()]));
@@ -15753,9 +15753,9 @@ class Conf {
   _write(value) {
     let data2 = this._serialize(value);
     if (this.#encryptionKey) {
-      const initializationVector = crypto$1.randomBytes(16);
-      const password = crypto$1.pbkdf2Sync(this.#encryptionKey, initializationVector.toString(), 1e4, 32, "sha512");
-      const cipher = crypto$1.createCipheriv(encryptionAlgorithm, password, initializationVector);
+      const initializationVector = crypto.randomBytes(16);
+      const password = crypto.pbkdf2Sync(this.#encryptionKey, initializationVector.toString(), 1e4, 32, "sha512");
+      const cipher = crypto.createCipheriv(encryptionAlgorithm, password, initializationVector);
       data2 = concatUint8Arrays([initializationVector, stringToUint8Array(":"), cipher.update(stringToUint8Array(data2)), cipher.final()]);
     }
     if (process$1.env.SNAP) {
@@ -33613,7 +33613,7 @@ function requireLib() {
   })(lib);
   return lib.exports;
 }
-requireLib();
+var libExports = requireLib();
 var whatwgEncoding = {};
 const require$$1 = [
   "UTF-8",
@@ -38306,7 +38306,7 @@ function requireRuntimeFeatures() {
   hasRequiredRuntimeFeatures = 1;
   const lazyLoaders = {
     __proto__: null,
-    "node:crypto": () => crypto$1,
+    "node:crypto": () => crypto,
     "node:sqlite": () => require$$2,
     "node:worker_threads": () => require$$2$5,
     "node:zlib": () => require$$3$3
@@ -40262,7 +40262,7 @@ function requireBody() {
   const { parseJSONFromBytes } = requireInfra();
   const { utf8DecodeBytes } = requireEncoding();
   const { runtimeFeatures: runtimeFeatures2 } = requireRuntimeFeatures();
-  const random = runtimeFeatures2.has("crypto") ? crypto$1.randomInt : (max2) => Math.floor(Math.random() * max2);
+  const random = runtimeFeatures2.has("crypto") ? crypto.randomInt : (max2) => Math.floor(Math.random() * max2);
   const textEncoder2 = new TextEncoder();
   function noop2() {
   }
@@ -42379,7 +42379,7 @@ function requireClient() {
   hasRequiredClient = 1;
   const assert = require$$0$3;
   const net = require$$0$6;
-  const http = require$$2$4;
+  const http3 = require$$2$4;
   const util2 = requireUtil$5();
   const { ClientStats } = requireStats();
   const { channels } = requireDiagnostics();
@@ -42434,7 +42434,7 @@ function requireClient() {
   const connectH1 = requireClientH1();
   const connectH2 = requireClientH2();
   const kClosedResolve = /* @__PURE__ */ Symbol("kClosedResolve");
-  const getDefaultNodeMaxHeaderSize = http && http.maxHeaderSize && Number.isInteger(http.maxHeaderSize) && http.maxHeaderSize > 0 ? () => http.maxHeaderSize : () => {
+  const getDefaultNodeMaxHeaderSize = http3 && http3.maxHeaderSize && Number.isInteger(http3.maxHeaderSize) && http3.maxHeaderSize > 0 ? () => http3.maxHeaderSize : () => {
     throw new InvalidArgumentError("http module not available or http.maxHeaderSize invalid");
   };
   const noop2 = () => {
@@ -46668,8 +46668,8 @@ function requireSnapshotUtils() {
       match: new Set(matchHeaders.map((header) => caseSensitive ? header : header.toLowerCase()))
     };
   }
-  const crypto2 = runtimeFeatures2.has("crypto") ? crypto$1 : null;
-  const hashId = crypto2?.hash ? (value) => crypto2.hash("sha256", value, "base64url") : (value) => Buffer.from(value).toString("base64url");
+  const crypto$1 = runtimeFeatures2.has("crypto") ? crypto : null;
+  const hashId = crypto$1?.hash ? (value) => crypto$1.hash("sha256", value, "base64url") : (value) => Buffer.from(value).toString("base64url");
   function isUndiciHeaders(headers2) {
     return Array.isArray(headers2) && (headers2.length & 1) === 0;
   }
@@ -52411,10 +52411,10 @@ function requireSubresourceIntegrity() {
   const assert = require$$0$3;
   const { runtimeFeatures: runtimeFeatures2 } = requireRuntimeFeatures();
   const validSRIHashAlgorithmTokenSet = /* @__PURE__ */ new Map([["sha256", 0], ["sha384", 1], ["sha512", 2]]);
-  let crypto2;
+  let crypto$1;
   if (runtimeFeatures2.has("crypto")) {
-    crypto2 = crypto$1;
-    const cryptoHashes = crypto2.getHashes();
+    crypto$1 = crypto;
+    const cryptoHashes = crypto$1.getHashes();
     if (cryptoHashes.length === 0) {
       validSRIHashAlgorithmTokenSet.clear();
     }
@@ -52504,7 +52504,7 @@ function requireSubresourceIntegrity() {
     return result;
   }
   const applyAlgorithmToBytes = (algorithm, bytes) => {
-    return crypto2.hash(algorithm, bytes, "base64");
+    return crypto$1.hash(algorithm, bytes, "base64");
   };
   function caseSensitiveMatch(actualValue, expectedValue) {
     let actualValueLength = actualValue.length;
@@ -55247,7 +55247,7 @@ function requireFrame() {
   const BUFFER_SIZE = 8 * 1024;
   let buffer = null;
   let bufIdx = BUFFER_SIZE;
-  const randomFillSync = runtimeFeatures2.has("crypto") ? crypto$1.randomFillSync : function randomFillSync2(buffer2, _offset, _size) {
+  const randomFillSync = runtimeFeatures2.has("crypto") ? crypto.randomFillSync : function randomFillSync2(buffer2, _offset, _size) {
     for (let i = 0; i < buffer2.length; ++i) {
       buffer2[i] = Math.random() * 255 | 0;
     }
@@ -55356,7 +55356,7 @@ function requireConnection() {
   const { WebsocketFrameSend } = requireFrame();
   const assert = require$$0$3;
   const { runtimeFeatures: runtimeFeatures2 } = requireRuntimeFeatures();
-  const crypto2 = runtimeFeatures2.has("crypto") ? crypto$1 : null;
+  const crypto$1 = runtimeFeatures2.has("crypto") ? crypto : null;
   let warningEmitted = false;
   function establishWebSocketConnection(url, protocols, client2, handler, options) {
     const requestURL = url;
@@ -55375,7 +55375,7 @@ function requireConnection() {
       const headersList = getHeadersList(new Headers(options.headers));
       request2.headersList = headersList;
     }
-    const keyValue = crypto2.randomBytes(16).toString("base64");
+    const keyValue = crypto$1.randomBytes(16).toString("base64");
     request2.headersList.append("sec-websocket-key", keyValue, true);
     request2.headersList.append("sec-websocket-version", "13", true);
     for (const protocol of protocols) {
@@ -55415,7 +55415,7 @@ function requireConnection() {
           return;
         }
         const secWSAccept = response2.headersList.get("Sec-WebSocket-Accept");
-        const digest = crypto2.hash("sha1", keyValue + uid, "base64");
+        const digest = crypto$1.hash("sha1", keyValue + uid, "base64");
         if (secWSAccept !== digest) {
           failWebsocketConnection(handler, 1002, "Incorrect hash received in Sec-WebSocket-Accept header.");
           return;
@@ -57900,6 +57900,2564 @@ function requireMimeType() {
   return mimeType;
 }
 requireMimeType();
+class Hooks {
+  /**
+   * @callback HookCallback
+   * @this {*|Jsep} this
+   * @param {Jsep} env
+   * @returns: void
+   */
+  /**
+   * Adds the given callback to the list of callbacks for the given hook.
+   *
+   * The callback will be invoked when the hook it is registered for is run.
+   *
+   * One callback function can be registered to multiple hooks and the same hook multiple times.
+   *
+   * @param {string|object} name The name of the hook, or an object of callbacks keyed by name
+   * @param {HookCallback|boolean} callback The callback function which is given environment variables.
+   * @param {?boolean} [first=false] Will add the hook to the top of the list (defaults to the bottom)
+   * @public
+   */
+  add(name2, callback, first2) {
+    if (typeof arguments[0] != "string") {
+      for (let name3 in arguments[0]) {
+        this.add(name3, arguments[0][name3], arguments[1]);
+      }
+    } else {
+      (Array.isArray(name2) ? name2 : [name2]).forEach(function(name3) {
+        this[name3] = this[name3] || [];
+        if (callback) {
+          this[name3][first2 ? "unshift" : "push"](callback);
+        }
+      }, this);
+    }
+  }
+  /**
+   * Runs a hook invoking all registered callbacks with the given environment variables.
+   *
+   * Callbacks will be invoked synchronously and in the order in which they were registered.
+   *
+   * @param {string} name The name of the hook.
+   * @param {Object<string, any>} env The environment variables of the hook passed to all callbacks registered.
+   * @public
+   */
+  run(name2, env2) {
+    this[name2] = this[name2] || [];
+    this[name2].forEach(function(callback) {
+      callback.call(env2 && env2.context ? env2.context : env2, env2);
+    });
+  }
+}
+class Plugins {
+  constructor(jsep2) {
+    this.jsep = jsep2;
+    this.registered = {};
+  }
+  /**
+   * @callback PluginSetup
+   * @this {Jsep} jsep
+   * @returns: void
+   */
+  /**
+   * Adds the given plugin(s) to the registry
+   *
+   * @param {object} plugins
+   * @param {string} plugins.name The name of the plugin
+   * @param {PluginSetup} plugins.init The init function
+   * @public
+   */
+  register(...plugins) {
+    plugins.forEach((plugin2) => {
+      if (typeof plugin2 !== "object" || !plugin2.name || !plugin2.init) {
+        throw new Error("Invalid JSEP plugin format");
+      }
+      if (this.registered[plugin2.name]) {
+        return;
+      }
+      plugin2.init(this.jsep);
+      this.registered[plugin2.name] = plugin2;
+    });
+  }
+}
+class Jsep {
+  /**
+   * @returns {string}
+   */
+  static get version() {
+    return "1.4.0";
+  }
+  /**
+   * @returns {string}
+   */
+  static toString() {
+    return "JavaScript Expression Parser (JSEP) v" + Jsep.version;
+  }
+  // ==================== CONFIG ================================
+  /**
+   * @method addUnaryOp
+   * @param {string} op_name The name of the unary op to add
+   * @returns {Jsep}
+   */
+  static addUnaryOp(op_name) {
+    Jsep.max_unop_len = Math.max(op_name.length, Jsep.max_unop_len);
+    Jsep.unary_ops[op_name] = 1;
+    return Jsep;
+  }
+  /**
+   * @method jsep.addBinaryOp
+   * @param {string} op_name The name of the binary op to add
+   * @param {number} precedence The precedence of the binary op (can be a float). Higher number = higher precedence
+   * @param {boolean} [isRightAssociative=false] whether operator is right-associative
+   * @returns {Jsep}
+   */
+  static addBinaryOp(op_name, precedence, isRightAssociative) {
+    Jsep.max_binop_len = Math.max(op_name.length, Jsep.max_binop_len);
+    Jsep.binary_ops[op_name] = precedence;
+    if (isRightAssociative) {
+      Jsep.right_associative.add(op_name);
+    } else {
+      Jsep.right_associative.delete(op_name);
+    }
+    return Jsep;
+  }
+  /**
+   * @method addIdentifierChar
+   * @param {string} char The additional character to treat as a valid part of an identifier
+   * @returns {Jsep}
+   */
+  static addIdentifierChar(char) {
+    Jsep.additional_identifier_chars.add(char);
+    return Jsep;
+  }
+  /**
+   * @method addLiteral
+   * @param {string} literal_name The name of the literal to add
+   * @param {*} literal_value The value of the literal
+   * @returns {Jsep}
+   */
+  static addLiteral(literal_name, literal_value) {
+    Jsep.literals[literal_name] = literal_value;
+    return Jsep;
+  }
+  /**
+   * @method removeUnaryOp
+   * @param {string} op_name The name of the unary op to remove
+   * @returns {Jsep}
+   */
+  static removeUnaryOp(op_name) {
+    delete Jsep.unary_ops[op_name];
+    if (op_name.length === Jsep.max_unop_len) {
+      Jsep.max_unop_len = Jsep.getMaxKeyLen(Jsep.unary_ops);
+    }
+    return Jsep;
+  }
+  /**
+   * @method removeAllUnaryOps
+   * @returns {Jsep}
+   */
+  static removeAllUnaryOps() {
+    Jsep.unary_ops = {};
+    Jsep.max_unop_len = 0;
+    return Jsep;
+  }
+  /**
+   * @method removeIdentifierChar
+   * @param {string} char The additional character to stop treating as a valid part of an identifier
+   * @returns {Jsep}
+   */
+  static removeIdentifierChar(char) {
+    Jsep.additional_identifier_chars.delete(char);
+    return Jsep;
+  }
+  /**
+   * @method removeBinaryOp
+   * @param {string} op_name The name of the binary op to remove
+   * @returns {Jsep}
+   */
+  static removeBinaryOp(op_name) {
+    delete Jsep.binary_ops[op_name];
+    if (op_name.length === Jsep.max_binop_len) {
+      Jsep.max_binop_len = Jsep.getMaxKeyLen(Jsep.binary_ops);
+    }
+    Jsep.right_associative.delete(op_name);
+    return Jsep;
+  }
+  /**
+   * @method removeAllBinaryOps
+   * @returns {Jsep}
+   */
+  static removeAllBinaryOps() {
+    Jsep.binary_ops = {};
+    Jsep.max_binop_len = 0;
+    return Jsep;
+  }
+  /**
+   * @method removeLiteral
+   * @param {string} literal_name The name of the literal to remove
+   * @returns {Jsep}
+   */
+  static removeLiteral(literal_name) {
+    delete Jsep.literals[literal_name];
+    return Jsep;
+  }
+  /**
+   * @method removeAllLiterals
+   * @returns {Jsep}
+   */
+  static removeAllLiterals() {
+    Jsep.literals = {};
+    return Jsep;
+  }
+  // ==================== END CONFIG ============================
+  /**
+   * @returns {string}
+   */
+  get char() {
+    return this.expr.charAt(this.index);
+  }
+  /**
+   * @returns {number}
+   */
+  get code() {
+    return this.expr.charCodeAt(this.index);
+  }
+  /**
+   * @param {string} expr a string with the passed in express
+   * @returns Jsep
+   */
+  constructor(expr) {
+    this.expr = expr;
+    this.index = 0;
+  }
+  /**
+   * static top-level parser
+   * @returns {jsep.Expression}
+   */
+  static parse(expr) {
+    return new Jsep(expr).parse();
+  }
+  /**
+   * Get the longest key length of any object
+   * @param {object} obj
+   * @returns {number}
+   */
+  static getMaxKeyLen(obj) {
+    return Math.max(0, ...Object.keys(obj).map((k) => k.length));
+  }
+  /**
+   * `ch` is a character code in the next three functions
+   * @param {number} ch
+   * @returns {boolean}
+   */
+  static isDecimalDigit(ch) {
+    return ch >= 48 && ch <= 57;
+  }
+  /**
+   * Returns the precedence of a binary operator or `0` if it isn't a binary operator. Can be float.
+   * @param {string} op_val
+   * @returns {number}
+   */
+  static binaryPrecedence(op_val) {
+    return Jsep.binary_ops[op_val] || 0;
+  }
+  /**
+   * Looks for start of identifier
+   * @param {number} ch
+   * @returns {boolean}
+   */
+  static isIdentifierStart(ch) {
+    return ch >= 65 && ch <= 90 || // A...Z
+    ch >= 97 && ch <= 122 || // a...z
+    ch >= 128 && !Jsep.binary_ops[String.fromCharCode(ch)] || // any non-ASCII that is not an operator
+    Jsep.additional_identifier_chars.has(String.fromCharCode(ch));
+  }
+  /**
+   * @param {number} ch
+   * @returns {boolean}
+   */
+  static isIdentifierPart(ch) {
+    return Jsep.isIdentifierStart(ch) || Jsep.isDecimalDigit(ch);
+  }
+  /**
+   * throw error at index of the expression
+   * @param {string} message
+   * @throws
+   */
+  throwError(message) {
+    const error = new Error(message + " at character " + this.index);
+    error.index = this.index;
+    error.description = message;
+    throw error;
+  }
+  /**
+   * Run a given hook
+   * @param {string} name
+   * @param {jsep.Expression|false} [node]
+   * @returns {?jsep.Expression}
+   */
+  runHook(name2, node2) {
+    if (Jsep.hooks[name2]) {
+      const env2 = {
+        context: this,
+        node: node2
+      };
+      Jsep.hooks.run(name2, env2);
+      return env2.node;
+    }
+    return node2;
+  }
+  /**
+   * Runs a given hook until one returns a node
+   * @param {string} name
+   * @returns {?jsep.Expression}
+   */
+  searchHook(name2) {
+    if (Jsep.hooks[name2]) {
+      const env2 = {
+        context: this
+      };
+      Jsep.hooks[name2].find(function(callback) {
+        callback.call(env2.context, env2);
+        return env2.node;
+      });
+      return env2.node;
+    }
+  }
+  /**
+   * Push `index` up to the next non-space character
+   */
+  gobbleSpaces() {
+    let ch = this.code;
+    while (ch === Jsep.SPACE_CODE || ch === Jsep.TAB_CODE || ch === Jsep.LF_CODE || ch === Jsep.CR_CODE) {
+      ch = this.expr.charCodeAt(++this.index);
+    }
+    this.runHook("gobble-spaces");
+  }
+  /**
+   * Top-level method to parse all expressions and returns compound or single node
+   * @returns {jsep.Expression}
+   */
+  parse() {
+    this.runHook("before-all");
+    const nodes = this.gobbleExpressions();
+    const node2 = nodes.length === 1 ? nodes[0] : {
+      type: Jsep.COMPOUND,
+      body: nodes
+    };
+    return this.runHook("after-all", node2);
+  }
+  /**
+   * top-level parser (but can be reused within as well)
+   * @param {number} [untilICode]
+   * @returns {jsep.Expression[]}
+   */
+  gobbleExpressions(untilICode) {
+    let nodes = [], ch_i, node2;
+    while (this.index < this.expr.length) {
+      ch_i = this.code;
+      if (ch_i === Jsep.SEMCOL_CODE || ch_i === Jsep.COMMA_CODE) {
+        this.index++;
+      } else {
+        if (node2 = this.gobbleExpression()) {
+          nodes.push(node2);
+        } else if (this.index < this.expr.length) {
+          if (ch_i === untilICode) {
+            break;
+          }
+          this.throwError('Unexpected "' + this.char + '"');
+        }
+      }
+    }
+    return nodes;
+  }
+  /**
+   * The main parsing function.
+   * @returns {?jsep.Expression}
+   */
+  gobbleExpression() {
+    const node2 = this.searchHook("gobble-expression") || this.gobbleBinaryExpression();
+    this.gobbleSpaces();
+    return this.runHook("after-expression", node2);
+  }
+  /**
+   * Search for the operation portion of the string (e.g. `+`, `===`)
+   * Start by taking the longest possible binary operations (3 characters: `===`, `!==`, `>>>`)
+   * and move down from 3 to 2 to 1 character until a matching binary operation is found
+   * then, return that binary operation
+   * @returns {string|boolean}
+   */
+  gobbleBinaryOp() {
+    this.gobbleSpaces();
+    let to_check = this.expr.substr(this.index, Jsep.max_binop_len);
+    let tc_len = to_check.length;
+    while (tc_len > 0) {
+      if (Jsep.binary_ops.hasOwnProperty(to_check) && (!Jsep.isIdentifierStart(this.code) || this.index + to_check.length < this.expr.length && !Jsep.isIdentifierPart(this.expr.charCodeAt(this.index + to_check.length)))) {
+        this.index += tc_len;
+        return to_check;
+      }
+      to_check = to_check.substr(0, --tc_len);
+    }
+    return false;
+  }
+  /**
+   * This function is responsible for gobbling an individual expression,
+   * e.g. `1`, `1+2`, `a+(b*2)-Math.sqrt(2)`
+   * @returns {?jsep.BinaryExpression}
+   */
+  gobbleBinaryExpression() {
+    let node2, biop, prec, stack, biop_info, left, right, i, cur_biop;
+    left = this.gobbleToken();
+    if (!left) {
+      return left;
+    }
+    biop = this.gobbleBinaryOp();
+    if (!biop) {
+      return left;
+    }
+    biop_info = {
+      value: biop,
+      prec: Jsep.binaryPrecedence(biop),
+      right_a: Jsep.right_associative.has(biop)
+    };
+    right = this.gobbleToken();
+    if (!right) {
+      this.throwError("Expected expression after " + biop);
+    }
+    stack = [left, biop_info, right];
+    while (biop = this.gobbleBinaryOp()) {
+      prec = Jsep.binaryPrecedence(biop);
+      if (prec === 0) {
+        this.index -= biop.length;
+        break;
+      }
+      biop_info = {
+        value: biop,
+        prec,
+        right_a: Jsep.right_associative.has(biop)
+      };
+      cur_biop = biop;
+      const comparePrev = (prev2) => biop_info.right_a && prev2.right_a ? prec > prev2.prec : prec <= prev2.prec;
+      while (stack.length > 2 && comparePrev(stack[stack.length - 2])) {
+        right = stack.pop();
+        biop = stack.pop().value;
+        left = stack.pop();
+        node2 = {
+          type: Jsep.BINARY_EXP,
+          operator: biop,
+          left,
+          right
+        };
+        stack.push(node2);
+      }
+      node2 = this.gobbleToken();
+      if (!node2) {
+        this.throwError("Expected expression after " + cur_biop);
+      }
+      stack.push(biop_info, node2);
+    }
+    i = stack.length - 1;
+    node2 = stack[i];
+    while (i > 1) {
+      node2 = {
+        type: Jsep.BINARY_EXP,
+        operator: stack[i - 1].value,
+        left: stack[i - 2],
+        right: node2
+      };
+      i -= 2;
+    }
+    return node2;
+  }
+  /**
+   * An individual part of a binary expression:
+   * e.g. `foo.bar(baz)`, `1`, `"abc"`, `(a % 2)` (because it's in parenthesis)
+   * @returns {boolean|jsep.Expression}
+   */
+  gobbleToken() {
+    let ch, to_check, tc_len, node2;
+    this.gobbleSpaces();
+    node2 = this.searchHook("gobble-token");
+    if (node2) {
+      return this.runHook("after-token", node2);
+    }
+    ch = this.code;
+    if (Jsep.isDecimalDigit(ch) || ch === Jsep.PERIOD_CODE) {
+      return this.gobbleNumericLiteral();
+    }
+    if (ch === Jsep.SQUOTE_CODE || ch === Jsep.DQUOTE_CODE) {
+      node2 = this.gobbleStringLiteral();
+    } else if (ch === Jsep.OBRACK_CODE) {
+      node2 = this.gobbleArray();
+    } else {
+      to_check = this.expr.substr(this.index, Jsep.max_unop_len);
+      tc_len = to_check.length;
+      while (tc_len > 0) {
+        if (Jsep.unary_ops.hasOwnProperty(to_check) && (!Jsep.isIdentifierStart(this.code) || this.index + to_check.length < this.expr.length && !Jsep.isIdentifierPart(this.expr.charCodeAt(this.index + to_check.length)))) {
+          this.index += tc_len;
+          const argument = this.gobbleToken();
+          if (!argument) {
+            this.throwError("missing unaryOp argument");
+          }
+          return this.runHook("after-token", {
+            type: Jsep.UNARY_EXP,
+            operator: to_check,
+            argument,
+            prefix: true
+          });
+        }
+        to_check = to_check.substr(0, --tc_len);
+      }
+      if (Jsep.isIdentifierStart(ch)) {
+        node2 = this.gobbleIdentifier();
+        if (Jsep.literals.hasOwnProperty(node2.name)) {
+          node2 = {
+            type: Jsep.LITERAL,
+            value: Jsep.literals[node2.name],
+            raw: node2.name
+          };
+        } else if (node2.name === Jsep.this_str) {
+          node2 = {
+            type: Jsep.THIS_EXP
+          };
+        }
+      } else if (ch === Jsep.OPAREN_CODE) {
+        node2 = this.gobbleGroup();
+      }
+    }
+    if (!node2) {
+      return this.runHook("after-token", false);
+    }
+    node2 = this.gobbleTokenProperty(node2);
+    return this.runHook("after-token", node2);
+  }
+  /**
+   * Gobble properties of of identifiers/strings/arrays/groups.
+   * e.g. `foo`, `bar.baz`, `foo['bar'].baz`
+   * It also gobbles function calls:
+   * e.g. `Math.acos(obj.angle)`
+   * @param {jsep.Expression} node
+   * @returns {jsep.Expression}
+   */
+  gobbleTokenProperty(node2) {
+    this.gobbleSpaces();
+    let ch = this.code;
+    while (ch === Jsep.PERIOD_CODE || ch === Jsep.OBRACK_CODE || ch === Jsep.OPAREN_CODE || ch === Jsep.QUMARK_CODE) {
+      let optional;
+      if (ch === Jsep.QUMARK_CODE) {
+        if (this.expr.charCodeAt(this.index + 1) !== Jsep.PERIOD_CODE) {
+          break;
+        }
+        optional = true;
+        this.index += 2;
+        this.gobbleSpaces();
+        ch = this.code;
+      }
+      this.index++;
+      if (ch === Jsep.OBRACK_CODE) {
+        node2 = {
+          type: Jsep.MEMBER_EXP,
+          computed: true,
+          object: node2,
+          property: this.gobbleExpression()
+        };
+        if (!node2.property) {
+          this.throwError('Unexpected "' + this.char + '"');
+        }
+        this.gobbleSpaces();
+        ch = this.code;
+        if (ch !== Jsep.CBRACK_CODE) {
+          this.throwError("Unclosed [");
+        }
+        this.index++;
+      } else if (ch === Jsep.OPAREN_CODE) {
+        node2 = {
+          type: Jsep.CALL_EXP,
+          "arguments": this.gobbleArguments(Jsep.CPAREN_CODE),
+          callee: node2
+        };
+      } else if (ch === Jsep.PERIOD_CODE || optional) {
+        if (optional) {
+          this.index--;
+        }
+        this.gobbleSpaces();
+        node2 = {
+          type: Jsep.MEMBER_EXP,
+          computed: false,
+          object: node2,
+          property: this.gobbleIdentifier()
+        };
+      }
+      if (optional) {
+        node2.optional = true;
+      }
+      this.gobbleSpaces();
+      ch = this.code;
+    }
+    return node2;
+  }
+  /**
+   * Parse simple numeric literals: `12`, `3.4`, `.5`. Do this by using a string to
+   * keep track of everything in the numeric literal and then calling `parseFloat` on that string
+   * @returns {jsep.Literal}
+   */
+  gobbleNumericLiteral() {
+    let number = "", ch, chCode;
+    while (Jsep.isDecimalDigit(this.code)) {
+      number += this.expr.charAt(this.index++);
+    }
+    if (this.code === Jsep.PERIOD_CODE) {
+      number += this.expr.charAt(this.index++);
+      while (Jsep.isDecimalDigit(this.code)) {
+        number += this.expr.charAt(this.index++);
+      }
+    }
+    ch = this.char;
+    if (ch === "e" || ch === "E") {
+      number += this.expr.charAt(this.index++);
+      ch = this.char;
+      if (ch === "+" || ch === "-") {
+        number += this.expr.charAt(this.index++);
+      }
+      while (Jsep.isDecimalDigit(this.code)) {
+        number += this.expr.charAt(this.index++);
+      }
+      if (!Jsep.isDecimalDigit(this.expr.charCodeAt(this.index - 1))) {
+        this.throwError("Expected exponent (" + number + this.char + ")");
+      }
+    }
+    chCode = this.code;
+    if (Jsep.isIdentifierStart(chCode)) {
+      this.throwError("Variable names cannot start with a number (" + number + this.char + ")");
+    } else if (chCode === Jsep.PERIOD_CODE || number.length === 1 && number.charCodeAt(0) === Jsep.PERIOD_CODE) {
+      this.throwError("Unexpected period");
+    }
+    return {
+      type: Jsep.LITERAL,
+      value: parseFloat(number),
+      raw: number
+    };
+  }
+  /**
+   * Parses a string literal, staring with single or double quotes with basic support for escape codes
+   * e.g. `"hello world"`, `'this is\nJSEP'`
+   * @returns {jsep.Literal}
+   */
+  gobbleStringLiteral() {
+    let str = "";
+    const startIndex = this.index;
+    const quote = this.expr.charAt(this.index++);
+    let closed = false;
+    while (this.index < this.expr.length) {
+      let ch = this.expr.charAt(this.index++);
+      if (ch === quote) {
+        closed = true;
+        break;
+      } else if (ch === "\\") {
+        ch = this.expr.charAt(this.index++);
+        switch (ch) {
+          case "n":
+            str += "\n";
+            break;
+          case "r":
+            str += "\r";
+            break;
+          case "t":
+            str += "	";
+            break;
+          case "b":
+            str += "\b";
+            break;
+          case "f":
+            str += "\f";
+            break;
+          case "v":
+            str += "\v";
+            break;
+          default:
+            str += ch;
+        }
+      } else {
+        str += ch;
+      }
+    }
+    if (!closed) {
+      this.throwError('Unclosed quote after "' + str + '"');
+    }
+    return {
+      type: Jsep.LITERAL,
+      value: str,
+      raw: this.expr.substring(startIndex, this.index)
+    };
+  }
+  /**
+   * Gobbles only identifiers
+   * e.g.: `foo`, `_value`, `$x1`
+   * Also, this function checks if that identifier is a literal:
+   * (e.g. `true`, `false`, `null`) or `this`
+   * @returns {jsep.Identifier}
+   */
+  gobbleIdentifier() {
+    let ch = this.code, start = this.index;
+    if (Jsep.isIdentifierStart(ch)) {
+      this.index++;
+    } else {
+      this.throwError("Unexpected " + this.char);
+    }
+    while (this.index < this.expr.length) {
+      ch = this.code;
+      if (Jsep.isIdentifierPart(ch)) {
+        this.index++;
+      } else {
+        break;
+      }
+    }
+    return {
+      type: Jsep.IDENTIFIER,
+      name: this.expr.slice(start, this.index)
+    };
+  }
+  /**
+   * Gobbles a list of arguments within the context of a function call
+   * or array literal. This function also assumes that the opening character
+   * `(` or `[` has already been gobbled, and gobbles expressions and commas
+   * until the terminator character `)` or `]` is encountered.
+   * e.g. `foo(bar, baz)`, `my_func()`, or `[bar, baz]`
+   * @param {number} termination
+   * @returns {jsep.Expression[]}
+   */
+  gobbleArguments(termination) {
+    const args = [];
+    let closed = false;
+    let separator_count = 0;
+    while (this.index < this.expr.length) {
+      this.gobbleSpaces();
+      let ch_i = this.code;
+      if (ch_i === termination) {
+        closed = true;
+        this.index++;
+        if (termination === Jsep.CPAREN_CODE && separator_count && separator_count >= args.length) {
+          this.throwError("Unexpected token " + String.fromCharCode(termination));
+        }
+        break;
+      } else if (ch_i === Jsep.COMMA_CODE) {
+        this.index++;
+        separator_count++;
+        if (separator_count !== args.length) {
+          if (termination === Jsep.CPAREN_CODE) {
+            this.throwError("Unexpected token ,");
+          } else if (termination === Jsep.CBRACK_CODE) {
+            for (let arg = args.length; arg < separator_count; arg++) {
+              args.push(null);
+            }
+          }
+        }
+      } else if (args.length !== separator_count && separator_count !== 0) {
+        this.throwError("Expected comma");
+      } else {
+        const node2 = this.gobbleExpression();
+        if (!node2 || node2.type === Jsep.COMPOUND) {
+          this.throwError("Expected comma");
+        }
+        args.push(node2);
+      }
+    }
+    if (!closed) {
+      this.throwError("Expected " + String.fromCharCode(termination));
+    }
+    return args;
+  }
+  /**
+   * Responsible for parsing a group of things within parentheses `()`
+   * that have no identifier in front (so not a function call)
+   * This function assumes that it needs to gobble the opening parenthesis
+   * and then tries to gobble everything within that parenthesis, assuming
+   * that the next thing it should see is the close parenthesis. If not,
+   * then the expression probably doesn't have a `)`
+   * @returns {boolean|jsep.Expression}
+   */
+  gobbleGroup() {
+    this.index++;
+    let nodes = this.gobbleExpressions(Jsep.CPAREN_CODE);
+    if (this.code === Jsep.CPAREN_CODE) {
+      this.index++;
+      if (nodes.length === 1) {
+        return nodes[0];
+      } else if (!nodes.length) {
+        return false;
+      } else {
+        return {
+          type: Jsep.SEQUENCE_EXP,
+          expressions: nodes
+        };
+      }
+    } else {
+      this.throwError("Unclosed (");
+    }
+  }
+  /**
+   * Responsible for parsing Array literals `[1, 2, 3]`
+   * This function assumes that it needs to gobble the opening bracket
+   * and then tries to gobble the expressions as arguments.
+   * @returns {jsep.ArrayExpression}
+   */
+  gobbleArray() {
+    this.index++;
+    return {
+      type: Jsep.ARRAY_EXP,
+      elements: this.gobbleArguments(Jsep.CBRACK_CODE)
+    };
+  }
+}
+const hooks = new Hooks();
+Object.assign(Jsep, {
+  hooks,
+  plugins: new Plugins(Jsep),
+  // Node Types
+  // ----------
+  // This is the full set of types that any JSEP node can be.
+  // Store them here to save space when minified
+  COMPOUND: "Compound",
+  SEQUENCE_EXP: "SequenceExpression",
+  IDENTIFIER: "Identifier",
+  MEMBER_EXP: "MemberExpression",
+  LITERAL: "Literal",
+  THIS_EXP: "ThisExpression",
+  CALL_EXP: "CallExpression",
+  UNARY_EXP: "UnaryExpression",
+  BINARY_EXP: "BinaryExpression",
+  ARRAY_EXP: "ArrayExpression",
+  TAB_CODE: 9,
+  LF_CODE: 10,
+  CR_CODE: 13,
+  SPACE_CODE: 32,
+  PERIOD_CODE: 46,
+  // '.'
+  COMMA_CODE: 44,
+  // ','
+  SQUOTE_CODE: 39,
+  // single quote
+  DQUOTE_CODE: 34,
+  // double quotes
+  OPAREN_CODE: 40,
+  // (
+  CPAREN_CODE: 41,
+  // )
+  OBRACK_CODE: 91,
+  // [
+  CBRACK_CODE: 93,
+  // ]
+  QUMARK_CODE: 63,
+  // ?
+  SEMCOL_CODE: 59,
+  // ;
+  COLON_CODE: 58,
+  // :
+  // Operations
+  // ----------
+  // Use a quickly-accessible map to store all of the unary operators
+  // Values are set to `1` (it really doesn't matter)
+  unary_ops: {
+    "-": 1,
+    "!": 1,
+    "~": 1,
+    "+": 1
+  },
+  // Also use a map for the binary operations but set their values to their
+  // binary precedence for quick reference (higher number = higher precedence)
+  // see [Order of operations](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Operator_Precedence)
+  binary_ops: {
+    "||": 1,
+    "??": 1,
+    "&&": 2,
+    "|": 3,
+    "^": 4,
+    "&": 5,
+    "==": 6,
+    "!=": 6,
+    "===": 6,
+    "!==": 6,
+    "<": 7,
+    ">": 7,
+    "<=": 7,
+    ">=": 7,
+    "<<": 8,
+    ">>": 8,
+    ">>>": 8,
+    "+": 9,
+    "-": 9,
+    "*": 10,
+    "/": 10,
+    "%": 10,
+    "**": 11
+  },
+  // sets specific binary_ops as right-associative
+  right_associative: /* @__PURE__ */ new Set(["**"]),
+  // Additional valid identifier chars, apart from a-z, A-Z and 0-9 (except on the starting char)
+  additional_identifier_chars: /* @__PURE__ */ new Set(["$", "_"]),
+  // Literals
+  // ----------
+  // Store the values to return for the various literals we may encounter
+  literals: {
+    "true": true,
+    "false": false,
+    "null": null
+  },
+  // Except for `this`, which is special. This could be changed to something like `'self'` as well
+  this_str: "this"
+});
+Jsep.max_unop_len = Jsep.getMaxKeyLen(Jsep.unary_ops);
+Jsep.max_binop_len = Jsep.getMaxKeyLen(Jsep.binary_ops);
+const jsep = (expr) => new Jsep(expr).parse();
+const stdClassProps = Object.getOwnPropertyNames(class Test {
+});
+Object.getOwnPropertyNames(Jsep).filter((prop2) => !stdClassProps.includes(prop2) && jsep[prop2] === void 0).forEach((m) => {
+  jsep[m] = Jsep[m];
+});
+jsep.Jsep = Jsep;
+const CONDITIONAL_EXP = "ConditionalExpression";
+var ternary = {
+  name: "ternary",
+  init(jsep2) {
+    jsep2.hooks.add("after-expression", function gobbleTernary(env2) {
+      if (env2.node && this.code === jsep2.QUMARK_CODE) {
+        this.index++;
+        const test2 = env2.node;
+        const consequent = this.gobbleExpression();
+        if (!consequent) {
+          this.throwError("Expected expression");
+        }
+        this.gobbleSpaces();
+        if (this.code === jsep2.COLON_CODE) {
+          this.index++;
+          const alternate = this.gobbleExpression();
+          if (!alternate) {
+            this.throwError("Expected expression");
+          }
+          env2.node = {
+            type: CONDITIONAL_EXP,
+            test: test2,
+            consequent,
+            alternate
+          };
+          if (test2.operator && jsep2.binary_ops[test2.operator] <= 0.9) {
+            let newTest = test2;
+            while (newTest.right.operator && jsep2.binary_ops[newTest.right.operator] <= 0.9) {
+              newTest = newTest.right;
+            }
+            env2.node.test = newTest.right;
+            newTest.right = env2.node;
+            env2.node = test2;
+          }
+        } else {
+          this.throwError("Expected :");
+        }
+      }
+    });
+  }
+};
+jsep.plugins.register(ternary);
+const FSLASH_CODE = 47;
+const BSLASH_CODE = 92;
+var index = {
+  name: "regex",
+  init(jsep2) {
+    jsep2.hooks.add("gobble-token", function gobbleRegexLiteral(env2) {
+      if (this.code === FSLASH_CODE) {
+        const patternIndex = ++this.index;
+        let inCharSet = false;
+        while (this.index < this.expr.length) {
+          if (this.code === FSLASH_CODE && !inCharSet) {
+            const pattern2 = this.expr.slice(patternIndex, this.index);
+            let flags = "";
+            while (++this.index < this.expr.length) {
+              const code2 = this.code;
+              if (code2 >= 97 && code2 <= 122 || code2 >= 65 && code2 <= 90 || code2 >= 48 && code2 <= 57) {
+                flags += this.char;
+              } else {
+                break;
+              }
+            }
+            let value;
+            try {
+              value = new RegExp(pattern2, flags);
+            } catch (e) {
+              this.throwError(e.message);
+            }
+            env2.node = {
+              type: jsep2.LITERAL,
+              value,
+              raw: this.expr.slice(patternIndex - 1, this.index)
+            };
+            env2.node = this.gobbleTokenProperty(env2.node);
+            return env2.node;
+          }
+          if (this.code === jsep2.OBRACK_CODE) {
+            inCharSet = true;
+          } else if (inCharSet && this.code === jsep2.CBRACK_CODE) {
+            inCharSet = false;
+          }
+          this.index += this.code === BSLASH_CODE ? 2 : 1;
+        }
+        this.throwError("Unclosed Regex");
+      }
+    });
+  }
+};
+const PLUS_CODE = 43;
+const MINUS_CODE = 45;
+const plugin = {
+  name: "assignment",
+  assignmentOperators: /* @__PURE__ */ new Set(["=", "*=", "**=", "/=", "%=", "+=", "-=", "<<=", ">>=", ">>>=", "&=", "^=", "|=", "||=", "&&=", "??="]),
+  updateOperators: [PLUS_CODE, MINUS_CODE],
+  assignmentPrecedence: 0.9,
+  init(jsep2) {
+    const updateNodeTypes = [jsep2.IDENTIFIER, jsep2.MEMBER_EXP];
+    plugin.assignmentOperators.forEach((op) => jsep2.addBinaryOp(op, plugin.assignmentPrecedence, true));
+    jsep2.hooks.add("gobble-token", function gobbleUpdatePrefix(env2) {
+      const code2 = this.code;
+      if (plugin.updateOperators.some((c) => c === code2 && c === this.expr.charCodeAt(this.index + 1))) {
+        this.index += 2;
+        env2.node = {
+          type: "UpdateExpression",
+          operator: code2 === PLUS_CODE ? "++" : "--",
+          argument: this.gobbleTokenProperty(this.gobbleIdentifier()),
+          prefix: true
+        };
+        if (!env2.node.argument || !updateNodeTypes.includes(env2.node.argument.type)) {
+          this.throwError(`Unexpected ${env2.node.operator}`);
+        }
+      }
+    });
+    jsep2.hooks.add("after-token", function gobbleUpdatePostfix(env2) {
+      if (env2.node) {
+        const code2 = this.code;
+        if (plugin.updateOperators.some((c) => c === code2 && c === this.expr.charCodeAt(this.index + 1))) {
+          if (!updateNodeTypes.includes(env2.node.type)) {
+            this.throwError(`Unexpected ${env2.node.operator}`);
+          }
+          this.index += 2;
+          env2.node = {
+            type: "UpdateExpression",
+            operator: code2 === PLUS_CODE ? "++" : "--",
+            argument: env2.node,
+            prefix: false
+          };
+        }
+      }
+    });
+    jsep2.hooks.add("after-expression", function gobbleAssignment(env2) {
+      if (env2.node) {
+        updateBinariesToAssignments(env2.node);
+      }
+    });
+    function updateBinariesToAssignments(node2) {
+      if (plugin.assignmentOperators.has(node2.operator)) {
+        node2.type = "AssignmentExpression";
+        updateBinariesToAssignments(node2.left);
+        updateBinariesToAssignments(node2.right);
+      } else if (!node2.operator) {
+        Object.values(node2).forEach((val2) => {
+          if (val2 && typeof val2 === "object") {
+            updateBinariesToAssignments(val2);
+          }
+        });
+      }
+    }
+  }
+};
+jsep.plugins.register(index, plugin);
+jsep.addUnaryOp("typeof");
+jsep.addLiteral("null", null);
+jsep.addLiteral("undefined", void 0);
+const BLOCKED_PROTO_PROPERTIES = /* @__PURE__ */ new Set(["constructor", "__proto__", "__defineGetter__", "__defineSetter__"]);
+const SafeEval = {
+  /**
+   * @param {jsep.Expression} ast
+   * @param {Record<string, any>} subs
+   */
+  evalAst(ast, subs) {
+    switch (ast.type) {
+      case "BinaryExpression":
+      case "LogicalExpression":
+        return SafeEval.evalBinaryExpression(ast, subs);
+      case "Compound":
+        return SafeEval.evalCompound(ast, subs);
+      case "ConditionalExpression":
+        return SafeEval.evalConditionalExpression(ast, subs);
+      case "Identifier":
+        return SafeEval.evalIdentifier(ast, subs);
+      case "Literal":
+        return SafeEval.evalLiteral(ast, subs);
+      case "MemberExpression":
+        return SafeEval.evalMemberExpression(ast, subs);
+      case "UnaryExpression":
+        return SafeEval.evalUnaryExpression(ast, subs);
+      case "ArrayExpression":
+        return SafeEval.evalArrayExpression(ast, subs);
+      case "CallExpression":
+        return SafeEval.evalCallExpression(ast, subs);
+      case "AssignmentExpression":
+        return SafeEval.evalAssignmentExpression(ast, subs);
+      default:
+        throw SyntaxError("Unexpected expression", ast);
+    }
+  },
+  evalBinaryExpression(ast, subs) {
+    const result = {
+      "||": (a, b) => a || b(),
+      "&&": (a, b) => a && b(),
+      "|": (a, b) => a | b(),
+      "^": (a, b) => a ^ b(),
+      "&": (a, b) => a & b(),
+      // eslint-disable-next-line eqeqeq -- API
+      "==": (a, b) => a == b(),
+      // eslint-disable-next-line eqeqeq -- API
+      "!=": (a, b) => a != b(),
+      "===": (a, b) => a === b(),
+      "!==": (a, b) => a !== b(),
+      "<": (a, b) => a < b(),
+      ">": (a, b) => a > b(),
+      "<=": (a, b) => a <= b(),
+      ">=": (a, b) => a >= b(),
+      "<<": (a, b) => a << b(),
+      ">>": (a, b) => a >> b(),
+      ">>>": (a, b) => a >>> b(),
+      "+": (a, b) => a + b(),
+      "-": (a, b) => a - b(),
+      "*": (a, b) => a * b(),
+      "/": (a, b) => a / b(),
+      "%": (a, b) => a % b()
+    }[ast.operator](SafeEval.evalAst(ast.left, subs), () => SafeEval.evalAst(ast.right, subs));
+    return result;
+  },
+  evalCompound(ast, subs) {
+    let last2;
+    for (let i = 0; i < ast.body.length; i++) {
+      if (ast.body[i].type === "Identifier" && ["var", "let", "const"].includes(ast.body[i].name) && ast.body[i + 1] && ast.body[i + 1].type === "AssignmentExpression") {
+        i += 1;
+      }
+      const expr = ast.body[i];
+      last2 = SafeEval.evalAst(expr, subs);
+    }
+    return last2;
+  },
+  evalConditionalExpression(ast, subs) {
+    if (SafeEval.evalAst(ast.test, subs)) {
+      return SafeEval.evalAst(ast.consequent, subs);
+    }
+    return SafeEval.evalAst(ast.alternate, subs);
+  },
+  evalIdentifier(ast, subs) {
+    if (Object.hasOwn(subs, ast.name)) {
+      return subs[ast.name];
+    }
+    throw ReferenceError(`${ast.name} is not defined`);
+  },
+  evalLiteral(ast) {
+    return ast.value;
+  },
+  evalMemberExpression(ast, subs) {
+    const prop2 = String(
+      // NOTE: `String(value)` throws error when
+      // value has overwritten the toString method to return non-string
+      // i.e. `value = {toString: () => []}`
+      ast.computed ? SafeEval.evalAst(ast.property) : ast.property.name
+      // `object.property` property is Identifier
+    );
+    const obj = SafeEval.evalAst(ast.object, subs);
+    if (obj === void 0 || obj === null) {
+      throw TypeError(`Cannot read properties of ${obj} (reading '${prop2}')`);
+    }
+    if (!Object.hasOwn(obj, prop2) && BLOCKED_PROTO_PROPERTIES.has(prop2)) {
+      throw TypeError(`Cannot read properties of ${obj} (reading '${prop2}')`);
+    }
+    const result = obj[prop2];
+    if (typeof result === "function") {
+      return result.bind(obj);
+    }
+    return result;
+  },
+  evalUnaryExpression(ast, subs) {
+    const result = {
+      "-": (a) => -SafeEval.evalAst(a, subs),
+      "!": (a) => !SafeEval.evalAst(a, subs),
+      "~": (a) => ~SafeEval.evalAst(a, subs),
+      // eslint-disable-next-line no-implicit-coercion -- API
+      "+": (a) => +SafeEval.evalAst(a, subs),
+      typeof: (a) => typeof SafeEval.evalAst(a, subs)
+    }[ast.operator](ast.argument);
+    return result;
+  },
+  evalArrayExpression(ast, subs) {
+    return ast.elements.map((el) => SafeEval.evalAst(el, subs));
+  },
+  evalCallExpression(ast, subs) {
+    const args = ast.arguments.map((arg) => SafeEval.evalAst(arg, subs));
+    const func = SafeEval.evalAst(ast.callee, subs);
+    return func(...args);
+  },
+  evalAssignmentExpression(ast, subs) {
+    if (ast.left.type !== "Identifier") {
+      throw SyntaxError("Invalid left-hand side in assignment");
+    }
+    const id2 = ast.left.name;
+    const value = SafeEval.evalAst(ast.right, subs);
+    subs[id2] = value;
+    return subs[id2];
+  }
+};
+class SafeScript {
+  /**
+   * @param {string} expr Expression to evaluate
+   */
+  constructor(expr) {
+    this.code = expr;
+    this.ast = jsep(this.code);
+  }
+  /**
+   * @param {object} context Object whose items will be added
+   *   to evaluation
+   * @returns {EvaluatedResult} Result of evaluated code
+   */
+  runInNewContext(context) {
+    const keyMap = Object.assign(/* @__PURE__ */ Object.create(null), context);
+    return SafeEval.evalAst(this.ast, keyMap);
+  }
+}
+function push(arr, item) {
+  arr = arr.slice();
+  arr.push(item);
+  return arr;
+}
+function unshift(item, arr) {
+  arr = arr.slice();
+  arr.unshift(item);
+  return arr;
+}
+class NewError extends Error {
+  /**
+   * @param {AnyResult} value The evaluated scalar value
+   */
+  constructor(value) {
+    super('JSONPath should not be called with "new" (it prevents return of (unwrapped) scalar values)');
+    this.avoidNew = true;
+    this.value = value;
+    this.name = "NewError";
+  }
+}
+function JSONPath(opts, expr, obj, callback, otherTypeCallback) {
+  if (!(this instanceof JSONPath)) {
+    try {
+      return new JSONPath(opts, expr, obj, callback, otherTypeCallback);
+    } catch (e) {
+      if (!e.avoidNew) {
+        throw e;
+      }
+      return e.value;
+    }
+  }
+  if (typeof opts === "string") {
+    otherTypeCallback = callback;
+    callback = obj;
+    obj = expr;
+    expr = opts;
+    opts = null;
+  }
+  const optObj = opts && typeof opts === "object";
+  opts = opts || {};
+  this.json = opts.json || obj;
+  this.path = opts.path || expr;
+  this.resultType = opts.resultType || "value";
+  this.flatten = opts.flatten || false;
+  this.wrap = Object.hasOwn(opts, "wrap") ? opts.wrap : true;
+  this.sandbox = opts.sandbox || {};
+  this.eval = opts.eval === void 0 ? "safe" : opts.eval;
+  this.ignoreEvalErrors = typeof opts.ignoreEvalErrors === "undefined" ? false : opts.ignoreEvalErrors;
+  this.parent = opts.parent || null;
+  this.parentProperty = opts.parentProperty || null;
+  this.callback = opts.callback || callback || null;
+  this.otherTypeCallback = opts.otherTypeCallback || otherTypeCallback || function() {
+    throw new TypeError("You must supply an otherTypeCallback callback option with the @other() operator.");
+  };
+  if (opts.autostart !== false) {
+    const args = {
+      path: optObj ? opts.path : expr
+    };
+    if (!optObj) {
+      args.json = obj;
+    } else if ("json" in opts) {
+      args.json = opts.json;
+    }
+    const ret = this.evaluate(args);
+    if (!ret || typeof ret !== "object") {
+      throw new NewError(ret);
+    }
+    return ret;
+  }
+}
+JSONPath.prototype.evaluate = function(expr, json, callback, otherTypeCallback) {
+  let currParent = this.parent, currParentProperty = this.parentProperty;
+  let {
+    flatten,
+    wrap: wrap2
+  } = this;
+  this.currResultType = this.resultType;
+  this.currEval = this.eval;
+  this.currSandbox = this.sandbox;
+  callback = callback || this.callback;
+  this.currOtherTypeCallback = otherTypeCallback || this.otherTypeCallback;
+  json = json || this.json;
+  expr = expr || this.path;
+  if (expr && typeof expr === "object" && !Array.isArray(expr)) {
+    if (!expr.path && expr.path !== "") {
+      throw new TypeError('You must supply a "path" property when providing an object argument to JSONPath.evaluate().');
+    }
+    if (!Object.hasOwn(expr, "json")) {
+      throw new TypeError('You must supply a "json" property when providing an object argument to JSONPath.evaluate().');
+    }
+    ({
+      json
+    } = expr);
+    flatten = Object.hasOwn(expr, "flatten") ? expr.flatten : flatten;
+    this.currResultType = Object.hasOwn(expr, "resultType") ? expr.resultType : this.currResultType;
+    this.currSandbox = Object.hasOwn(expr, "sandbox") ? expr.sandbox : this.currSandbox;
+    wrap2 = Object.hasOwn(expr, "wrap") ? expr.wrap : wrap2;
+    this.currEval = Object.hasOwn(expr, "eval") ? expr.eval : this.currEval;
+    callback = Object.hasOwn(expr, "callback") ? expr.callback : callback;
+    this.currOtherTypeCallback = Object.hasOwn(expr, "otherTypeCallback") ? expr.otherTypeCallback : this.currOtherTypeCallback;
+    currParent = Object.hasOwn(expr, "parent") ? expr.parent : currParent;
+    currParentProperty = Object.hasOwn(expr, "parentProperty") ? expr.parentProperty : currParentProperty;
+    expr = expr.path;
+  }
+  currParent = currParent || null;
+  currParentProperty = currParentProperty || null;
+  if (Array.isArray(expr)) {
+    expr = JSONPath.toPathString(expr);
+  }
+  if (!expr && expr !== "" || !json) {
+    return void 0;
+  }
+  const exprList = JSONPath.toPathArray(expr);
+  if (exprList[0] === "$" && exprList.length > 1) {
+    exprList.shift();
+  }
+  this._hasParentSelector = null;
+  const result = this._trace(exprList, json, ["$"], currParent, currParentProperty, callback).filter(function(ea) {
+    return ea && !ea.isParentSelector;
+  });
+  if (!result.length) {
+    return wrap2 ? [] : void 0;
+  }
+  if (!wrap2 && result.length === 1 && !result[0].hasArrExpr) {
+    return this._getPreferredOutput(result[0]);
+  }
+  return result.reduce((rslt, ea) => {
+    const valOrPath = this._getPreferredOutput(ea);
+    if (flatten && Array.isArray(valOrPath)) {
+      rslt = rslt.concat(valOrPath);
+    } else {
+      rslt.push(valOrPath);
+    }
+    return rslt;
+  }, []);
+};
+JSONPath.prototype._getPreferredOutput = function(ea) {
+  const resultType = this.currResultType;
+  switch (resultType) {
+    case "all": {
+      const path2 = Array.isArray(ea.path) ? ea.path : JSONPath.toPathArray(ea.path);
+      ea.pointer = JSONPath.toPointer(path2);
+      ea.path = typeof ea.path === "string" ? ea.path : JSONPath.toPathString(ea.path);
+      return ea;
+    }
+    case "value":
+    case "parent":
+    case "parentProperty":
+      return ea[resultType];
+    case "path":
+      return JSONPath.toPathString(ea[resultType]);
+    case "pointer":
+      return JSONPath.toPointer(ea.path);
+    default:
+      throw new TypeError("Unknown result type");
+  }
+};
+JSONPath.prototype._handleCallback = function(fullRetObj, callback, type2) {
+  if (callback) {
+    const preferredOutput = this._getPreferredOutput(fullRetObj);
+    fullRetObj.path = typeof fullRetObj.path === "string" ? fullRetObj.path : JSONPath.toPathString(fullRetObj.path);
+    callback(preferredOutput, type2, fullRetObj);
+  }
+};
+JSONPath.prototype._trace = function(expr, val2, path2, parent2, parentPropName, callback, hasArrExpr, literalPriority) {
+  let retObj;
+  if (!expr.length) {
+    retObj = {
+      path: path2,
+      value: val2,
+      parent: parent2,
+      parentProperty: parentPropName,
+      hasArrExpr
+    };
+    this._handleCallback(retObj, callback, "value");
+    return retObj;
+  }
+  const loc = expr[0], x = expr.slice(1);
+  const ret = [];
+  function addRet(elems) {
+    if (Array.isArray(elems)) {
+      elems.forEach((t) => {
+        ret.push(t);
+      });
+    } else {
+      ret.push(elems);
+    }
+  }
+  if ((typeof loc !== "string" || literalPriority) && val2 && Object.hasOwn(val2, loc)) {
+    addRet(this._trace(x, val2[loc], push(path2, loc), val2, loc, callback, hasArrExpr));
+  } else if (loc === "*") {
+    this._walk(val2, (m) => {
+      addRet(this._trace(x, val2[m], push(path2, m), val2, m, callback, true, true));
+    });
+  } else if (loc === "..") {
+    addRet(this._trace(x, val2, path2, parent2, parentPropName, callback, hasArrExpr));
+    this._walk(val2, (m) => {
+      if (typeof val2[m] === "object") {
+        addRet(this._trace(expr.slice(), val2[m], push(path2, m), val2, m, callback, true));
+      }
+    });
+  } else if (loc === "^") {
+    this._hasParentSelector = true;
+    return {
+      path: path2.slice(0, -1),
+      expr: x,
+      isParentSelector: true
+    };
+  } else if (loc === "~") {
+    retObj = {
+      path: push(path2, loc),
+      value: parentPropName,
+      parent: parent2,
+      parentProperty: null
+    };
+    this._handleCallback(retObj, callback, "property");
+    return retObj;
+  } else if (loc === "$") {
+    addRet(this._trace(x, val2, path2, null, null, callback, hasArrExpr));
+  } else if (/^(-?\d*):(-?\d*):?(\d*)$/u.test(loc)) {
+    addRet(this._slice(loc, x, val2, path2, parent2, parentPropName, callback));
+  } else if (loc.indexOf("?(") === 0) {
+    if (this.currEval === false) {
+      throw new Error("Eval [?(expr)] prevented in JSONPath expression.");
+    }
+    const safeLoc = loc.replace(/^\?\((.*?)\)$/u, "$1");
+    const nested = /@.?([^?]*)[['](\??\(.*?\))(?!.\)\])[\]']/gu.exec(safeLoc);
+    if (nested) {
+      this._walk(val2, (m) => {
+        const npath = [nested[2]];
+        const nvalue = nested[1] ? val2[m][nested[1]] : val2[m];
+        const filterResults = this._trace(npath, nvalue, path2, parent2, parentPropName, callback, true);
+        if (filterResults.length > 0) {
+          addRet(this._trace(x, val2[m], push(path2, m), val2, m, callback, true));
+        }
+      });
+    } else {
+      this._walk(val2, (m) => {
+        if (this._eval(safeLoc, val2[m], m, path2, parent2, parentPropName)) {
+          addRet(this._trace(x, val2[m], push(path2, m), val2, m, callback, true));
+        }
+      });
+    }
+  } else if (loc[0] === "(") {
+    if (this.currEval === false) {
+      throw new Error("Eval [(expr)] prevented in JSONPath expression.");
+    }
+    addRet(this._trace(unshift(this._eval(loc, val2, path2.at(-1), path2.slice(0, -1), parent2, parentPropName), x), val2, path2, parent2, parentPropName, callback, hasArrExpr));
+  } else if (loc[0] === "@") {
+    let addType = false;
+    const valueType = loc.slice(1, -2);
+    switch (valueType) {
+      case "scalar":
+        if (!val2 || !["object", "function"].includes(typeof val2)) {
+          addType = true;
+        }
+        break;
+      case "boolean":
+      case "string":
+      case "undefined":
+      case "function":
+        if (typeof val2 === valueType) {
+          addType = true;
+        }
+        break;
+      case "integer":
+        if (Number.isFinite(val2) && !(val2 % 1)) {
+          addType = true;
+        }
+        break;
+      case "number":
+        if (Number.isFinite(val2)) {
+          addType = true;
+        }
+        break;
+      case "nonFinite":
+        if (typeof val2 === "number" && !Number.isFinite(val2)) {
+          addType = true;
+        }
+        break;
+      case "object":
+        if (val2 && typeof val2 === valueType) {
+          addType = true;
+        }
+        break;
+      case "array":
+        if (Array.isArray(val2)) {
+          addType = true;
+        }
+        break;
+      case "other":
+        addType = this.currOtherTypeCallback(val2, path2, parent2, parentPropName);
+        break;
+      case "null":
+        if (val2 === null) {
+          addType = true;
+        }
+        break;
+      /* c8 ignore next 2 */
+      default:
+        throw new TypeError("Unknown value type " + valueType);
+    }
+    if (addType) {
+      retObj = {
+        path: path2,
+        value: val2,
+        parent: parent2,
+        parentProperty: parentPropName
+      };
+      this._handleCallback(retObj, callback, "value");
+      return retObj;
+    }
+  } else if (loc[0] === "`" && val2 && Object.hasOwn(val2, loc.slice(1))) {
+    const locProp = loc.slice(1);
+    addRet(this._trace(x, val2[locProp], push(path2, locProp), val2, locProp, callback, hasArrExpr, true));
+  } else if (loc.includes(",")) {
+    const parts = loc.split(",");
+    for (const part of parts) {
+      addRet(this._trace(unshift(part, x), val2, path2, parent2, parentPropName, callback, true));
+    }
+  } else if (!literalPriority && val2 && Object.hasOwn(val2, loc)) {
+    addRet(this._trace(x, val2[loc], push(path2, loc), val2, loc, callback, hasArrExpr, true));
+  }
+  if (this._hasParentSelector) {
+    for (let t = 0; t < ret.length; t++) {
+      const rett = ret[t];
+      if (rett && rett.isParentSelector) {
+        const tmp = this._trace(rett.expr, val2, rett.path, parent2, parentPropName, callback, hasArrExpr);
+        if (Array.isArray(tmp)) {
+          ret[t] = tmp[0];
+          const tl = tmp.length;
+          for (let tt = 1; tt < tl; tt++) {
+            t++;
+            ret.splice(t, 0, tmp[tt]);
+          }
+        } else {
+          ret[t] = tmp;
+        }
+      }
+    }
+  }
+  return ret;
+};
+JSONPath.prototype._walk = function(val2, f) {
+  if (Array.isArray(val2)) {
+    const n = val2.length;
+    for (let i = 0; i < n; i++) {
+      f(i);
+    }
+  } else if (val2 && typeof val2 === "object") {
+    Object.keys(val2).forEach((m) => {
+      f(m);
+    });
+  }
+};
+JSONPath.prototype._slice = function(loc, expr, val2, path2, parent2, parentPropName, callback) {
+  if (!Array.isArray(val2)) {
+    return void 0;
+  }
+  const len = val2.length, parts = loc.split(":"), step = parts[2] && Number.parseInt(parts[2]) || 1;
+  let start = parts[0] && Number.parseInt(parts[0]) || 0, end2 = parts[1] && Number.parseInt(parts[1]) || len;
+  start = start < 0 ? Math.max(0, start + len) : Math.min(len, start);
+  end2 = end2 < 0 ? Math.max(0, end2 + len) : Math.min(len, end2);
+  const ret = [];
+  for (let i = start; i < end2; i += step) {
+    const tmp = this._trace(unshift(i, expr), val2, path2, parent2, parentPropName, callback, true);
+    tmp.forEach((t) => {
+      ret.push(t);
+    });
+  }
+  return ret;
+};
+JSONPath.prototype._eval = function(code2, _v, _vname, path2, parent2, parentPropName) {
+  this.currSandbox._$_parentProperty = parentPropName;
+  this.currSandbox._$_parent = parent2;
+  this.currSandbox._$_property = _vname;
+  this.currSandbox._$_root = this.json;
+  this.currSandbox._$_v = _v;
+  const containsPath = code2.includes("@path");
+  if (containsPath) {
+    this.currSandbox._$_path = JSONPath.toPathString(path2.concat([_vname]));
+  }
+  const scriptCacheKey = this.currEval + "Script:" + code2;
+  if (!JSONPath.cache[scriptCacheKey]) {
+    let script = code2.replaceAll("@parentProperty", "_$_parentProperty").replaceAll("@parent", "_$_parent").replaceAll("@property", "_$_property").replaceAll("@root", "_$_root").replaceAll(/@([.\s)[])/gu, "_$_v$1");
+    if (containsPath) {
+      script = script.replaceAll("@path", "_$_path");
+    }
+    if (this.currEval === "safe" || this.currEval === true || this.currEval === void 0) {
+      JSONPath.cache[scriptCacheKey] = new this.safeVm.Script(script);
+    } else if (this.currEval === "native") {
+      JSONPath.cache[scriptCacheKey] = new this.vm.Script(script);
+    } else if (typeof this.currEval === "function" && this.currEval.prototype && Object.hasOwn(this.currEval.prototype, "runInNewContext")) {
+      const CurrEval = this.currEval;
+      JSONPath.cache[scriptCacheKey] = new CurrEval(script);
+    } else if (typeof this.currEval === "function") {
+      JSONPath.cache[scriptCacheKey] = {
+        runInNewContext: (context) => this.currEval(script, context)
+      };
+    } else {
+      throw new TypeError(`Unknown "eval" property "${this.currEval}"`);
+    }
+  }
+  try {
+    return JSONPath.cache[scriptCacheKey].runInNewContext(this.currSandbox);
+  } catch (e) {
+    if (this.ignoreEvalErrors) {
+      return false;
+    }
+    throw new Error("jsonPath: " + e.message + ": " + code2);
+  }
+};
+JSONPath.cache = {};
+JSONPath.toPathString = function(pathArr) {
+  const x = pathArr, n = x.length;
+  let p = "$";
+  for (let i = 1; i < n; i++) {
+    if (!/^(~|\^|@.*?\(\))$/u.test(x[i])) {
+      p += /^[0-9*]+$/u.test(x[i]) ? "[" + x[i] + "]" : "['" + x[i] + "']";
+    }
+  }
+  return p;
+};
+JSONPath.toPointer = function(pointer) {
+  const x = pointer, n = x.length;
+  let p = "";
+  for (let i = 1; i < n; i++) {
+    if (!/^(~|\^|@.*?\(\))$/u.test(x[i])) {
+      p += "/" + x[i].toString().replaceAll("~", "~0").replaceAll("/", "~1");
+    }
+  }
+  return p;
+};
+JSONPath.toPathArray = function(expr) {
+  const {
+    cache: cache2
+  } = JSONPath;
+  if (cache2[expr]) {
+    return cache2[expr].concat();
+  }
+  const subx = [];
+  const normalized = expr.replaceAll(/@(?:null|boolean|number|string|integer|undefined|nonFinite|scalar|array|object|function|other)\(\)/gu, ";$&;").replaceAll(/[['](\??\(.*?\))[\]'](?!.\])/gu, function($0, $1) {
+    return "[#" + (subx.push($1) - 1) + "]";
+  }).replaceAll(/\[['"]([^'\]]*)['"]\]/gu, function($0, prop2) {
+    return "['" + prop2.replaceAll(".", "%@%").replaceAll("~", "%%@@%%") + "']";
+  }).replaceAll("~", ";~;").replaceAll(/['"]?\.['"]?(?![^[]*\])|\[['"]?/gu, ";").replaceAll("%@%", ".").replaceAll("%%@@%%", "~").replaceAll(/(?:;)?(\^+)(?:;)?/gu, function($0, ups) {
+    return ";" + ups.split("").join(";") + ";";
+  }).replaceAll(/;;;|;;/gu, ";..;").replaceAll(/;$|'?\]|'$/gu, "");
+  const exprList = normalized.split(";").map(function(exp) {
+    const match = exp.match(/#(\d+)/u);
+    return !match || !match[1] ? exp : subx[match[1]];
+  });
+  cache2[expr] = exprList;
+  return cache2[expr].concat();
+};
+JSONPath.prototype.safeVm = {
+  Script: SafeScript
+};
+JSONPath.prototype.vm = vm;
+class UniversalSourceEngine {
+  constructor(baseUrl, sourceName = "Unknown") {
+    this.baseUrl = baseUrl.replace(/\/$/, "");
+    this.sourceName = sourceName;
+  }
+  // ==================== HTTP请求 ====================
+  /**
+   * 发送HTTP请求
+   */
+  async request(url, options = {}) {
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(url);
+    } catch {
+      const httpUrl = url.replace("https://", "http://");
+      parsedUrl = new URL(httpUrl);
+    }
+    const isHttps2 = parsedUrl.protocol === "https:";
+    const hostname = parsedUrl.hostname;
+    const port = parsedUrl.port || (isHttps2 ? 443 : 80);
+    const path2 = parsedUrl.pathname + parsedUrl.search;
+    const method = (options.method || "GET").toUpperCase();
+    const headers2 = {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "zh-CN,zh;q=0.8,en;q=0.5",
+      ...options.headers
+    };
+    let body2;
+    if (options.body) {
+      if (typeof options.body === "string") {
+        body2 = options.body;
+      } else {
+        body2 = JSON.stringify(options.body);
+        headers2["Content-Type"] = "application/json";
+      }
+    }
+    if (body2) {
+      headers2["Content-Length"] = Buffer.byteLength(body2).toString();
+    }
+    return new Promise((resolve2, reject) => {
+      const reqOptions = {
+        hostname,
+        port,
+        path: path2,
+        method,
+        headers: headers2,
+        timeout: options.timeout || 15e3,
+        // 跳过 SSL 证书验证（处理过期证书）
+        rejectUnauthorized: false
+      };
+      const req = (isHttps2 ? https : http).request(reqOptions, (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          const buffer = Buffer.concat(chunks);
+          let content = buffer.toString();
+          if (options.charset && options.charset.toLowerCase() === "gbk") {
+            try {
+              content = libExports.decode(buffer, "GBK");
+            } catch (e) {
+              console.warn(`[${this.sourceName}] GBK decode failed:`, e);
+            }
+          } else {
+            const charset = this.detectCharset(buffer, res.headers);
+            if (charset && charset.toLowerCase() !== "utf-8") {
+              try {
+                content = libExports.decode(buffer, charset);
+              } catch (e) {
+                console.warn(`[${this.sourceName}] Charset ${charset} decode failed:`, e);
+              }
+            }
+          }
+          resolve2(content);
+        });
+        res.on("error", reject);
+      });
+      req.on("error", reject);
+      req.setTimeout(options.timeout || 15e3, () => {
+        req.destroy();
+        reject(new Error("Request timeout"));
+      });
+      if (body2) req.write(body2);
+      req.end();
+    });
+  }
+  /**
+   * 检测响应编码
+   */
+  detectCharset(buffer, headers2) {
+    const contentType = headers2["content-type"] || headers2["Content-Type"] || "";
+    const charsetMatch = contentType.match(/charset=([\w-]+)/i);
+    if (charsetMatch) {
+      return charsetMatch[1];
+    }
+    const prefix = buffer.slice(0, 1024).toString("utf-8");
+    const metaMatch = prefix.match(/charset=["']?([\w-]+)/i);
+    if (metaMatch) {
+      return metaMatch[1];
+    }
+    return null;
+  }
+  // ==================== 响应检测 ====================
+  /**
+   * 检测响应类型
+   */
+  detectResponseType(content) {
+    const trimmed = content.trim();
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      try {
+        JSON.parse(trimmed);
+        return "json";
+      } catch {
+      }
+    }
+    return "html";
+  }
+  // ==================== URL处理 ====================
+  /**
+   * 解析URL模板
+   */
+  parseUrlTemplate(template, data2) {
+    let url = template;
+    url = url.replace(/\{\{([^}]+)\}\}/g, (_, varPath) => {
+      varPath = varPath.trim();
+      if (varPath.startsWith("$")) {
+        varPath = varPath.slice(1);
+      }
+      const value = this.getNestedValue(data2, varPath);
+      return value !== void 0 ? String(value) : "";
+    });
+    return url;
+  }
+  /**
+   * 获取嵌套值
+   */
+  getNestedValue(obj, path2) {
+    return path2.split(".").reduce((o, k) => o?.[k], obj);
+  }
+  /**
+   * 解析相对URL（支持 ## 替换规则）
+   * @param url 要解析的URL
+   * @param refererUrl  Referer URL，用于解析相对路径（可选）
+   */
+  resolveUrl(url, refererUrl) {
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      return url;
+    }
+    if (url.startsWith("//")) {
+      return "https:" + url;
+    }
+    if (url.includes("##")) {
+      const parts = url.split("##");
+      if (parts.length >= 2) {
+        const regex = new RegExp(parts[0], "g");
+        url = url.replace(regex, parts[1] || "");
+      }
+    }
+    if (url.startsWith("/")) {
+      return this.baseUrl + url;
+    }
+    if (refererUrl) {
+      try {
+        const referer = new URL(refererUrl);
+        if (!url.startsWith("http")) {
+          const refererPath = referer.pathname.replace(/\/[^\/]*$/, "/");
+          return referer.origin + refererPath + url;
+        }
+      } catch {
+      }
+    }
+    return this.baseUrl + "/" + url;
+  }
+  // ==================== 解析器 ====================
+  /**
+   * 解析单个值
+   */
+  parseValue(content, rule, context) {
+    const { type: type2 = "auto", rule: ruleStr, replaceRegex, replacement } = rule;
+    let result = "";
+    const responseType = this.detectResponseType(content);
+    try {
+      if (type2 === "jsonpath" || type2 === "auto" && responseType === "json") {
+        const jsonData = JSON.parse(content);
+        const jsonResult = JSONPath({ path: ruleStr, json: jsonData });
+        result = jsonResult.length > 0 ? String(jsonResult[0]) : "";
+      } else {
+        const $2 = load(content);
+        if (ruleStr.includes("@")) {
+          const parts = ruleStr.split("@");
+          let selector = parts[0];
+          const attr2 = parts[1];
+          const indexMatch = selector.match(/^([^\.\s]+)\.(-?\d+)$/);
+          if (indexMatch) {
+            selector = indexMatch[1];
+            let index2 = parseInt(indexMatch[2]);
+            const elements = $2(selector);
+            if (index2 < 0) {
+              index2 = elements.length + index2;
+            }
+            const el = elements.eq(index2);
+            if (attr2 === "textNodes") {
+              const textNodes = [];
+              el.contents().each((_, node2) => {
+                if (node2.type === "text") {
+                  const text2 = node2.data?.trim();
+                  if (text2) textNodes.push(text2);
+                }
+              });
+              result = textNodes.join(" ");
+            } else if (attr2 === "text") {
+              result = el.text()?.trim() || "";
+            } else {
+              result = el.attr(attr2) || "";
+            }
+          } else {
+            const elements = $2(selector);
+            if (attr2 === "textNodes") {
+              const textNodes = [];
+              elements.contents().each((_, node2) => {
+                if (node2.type === "text") {
+                  const text2 = node2.data?.trim();
+                  if (text2) textNodes.push(text2);
+                }
+              });
+              result = textNodes.join(" ");
+            } else if (attr2 === "text") {
+              result = elements.text()?.trim() || "";
+            } else if (attr2 === "html") {
+              result = elements.html() || "";
+            } else if (attr2 === "all") {
+              result = elements.toString() || "";
+            } else {
+              result = elements.attr(attr2) || "";
+            }
+          }
+        } else {
+          result = $2(ruleStr).text()?.trim() || "";
+        }
+      }
+    } catch (e) {
+    }
+    if (ruleStr.includes("##")) {
+      const regexParts = ruleStr.split("##");
+      if (regexParts.length >= 2) {
+        try {
+          const regex = new RegExp(regexParts[1], "g");
+          result = result.replace(regex, regexParts[2] || "");
+        } catch {
+        }
+      }
+    }
+    if (replaceRegex && replacement !== void 0) {
+      try {
+        const regex = new RegExp(replaceRegex, "g");
+        result = result.replace(regex, replacement);
+      } catch {
+      }
+    }
+    return result;
+  }
+  /**
+   * 解析列表
+   */
+  parseList(content, listRule, itemRules) {
+    const items2 = [];
+    const responseType = this.detectResponseType(content);
+    try {
+      if (responseType === "json") {
+        const jsonData = JSON.parse(content);
+        const jsonResult = JSONPath({ path: listRule.rule, json: jsonData });
+        const rawItems = jsonResult.length === 1 && Array.isArray(jsonResult[0]) ? jsonResult[0] : jsonResult;
+        for (const rawItem of rawItems) {
+          const item = {};
+          for (const [key, ruleObj] of Object.entries(itemRules)) {
+            const ruleStr = typeof ruleObj === "string" ? ruleObj : ruleObj.rule || "";
+            item[key] = this.parseValue(String(rawItem), { rule: ruleStr }, rawItem);
+          }
+          if (item.name && item.bookUrl) {
+            items2.push(item);
+          }
+        }
+      } else {
+        const $2 = load(content);
+        const rawElements = $2(listRule.rule).toArray();
+        for (const rawElement of rawElements) {
+          const item = {};
+          const $el = $2(rawElement);
+          for (const [key, ruleObj] of Object.entries(itemRules)) {
+            const ruleStr = typeof ruleObj === "string" ? ruleObj : ruleObj.rule || "";
+            item[key] = this.parseElementValue($el, ruleStr);
+          }
+          if (item.name && item.bookUrl) {
+            items2.push(item);
+          }
+        }
+      }
+    } catch (e) {
+      console.error(`[${this.sourceName}] Parse list failed:`, e);
+    }
+    return items2;
+  }
+  /**
+   * 解析单个元素的属性值
+   */
+  parseElementValue($el, ruleStr) {
+    let value = "";
+    let selector = ruleStr;
+    let replacePattern = "";
+    let replaceReplacement = "";
+    if (ruleStr.includes("##")) {
+      const parts = ruleStr.split("##");
+      selector = parts[0];
+      replacePattern = parts[1] || "";
+      replaceReplacement = parts[2] || "";
+    }
+    try {
+      if (selector.includes("@")) {
+        const selectorParts = selector.split("@");
+        let sel = selectorParts[0];
+        const attr2 = selectorParts[1] || "text";
+        const indexMatch = sel.match(/^([^\.\s]+)\.(\d+|-?\d+)$/);
+        if (indexMatch) {
+          sel = indexMatch[1];
+          let index2 = parseInt(indexMatch[2]);
+          const elements = $el.find(sel);
+          if (index2 < 0) {
+            index2 = Math.max(0, elements.length + index2);
+          }
+          const el = elements.eq(index2);
+          if (attr2 === "textNodes") {
+            const textNodes = [];
+            el.contents().each((_, node2) => {
+              if (node2.type === "text") {
+                const text2 = node2.data?.trim();
+                if (text2) textNodes.push(text2);
+              }
+            });
+            value = textNodes.join(" ");
+          } else if (attr2 === "text") {
+            value = el.text()?.trim() || "";
+          } else if (attr2 === "html") {
+            value = el.html() || "";
+          } else if (attr2 === "all") {
+            value = el.toString() || "";
+          } else {
+            value = el.attr(attr2) || "";
+          }
+        } else {
+          const elements = $el.find(sel);
+          if (attr2 === "textNodes") {
+            const textNodes = [];
+            elements.contents().each((_, node2) => {
+              if (node2.type === "text") {
+                const text2 = node2.data?.trim();
+                if (text2) textNodes.push(text2);
+              }
+            });
+            value = textNodes.join(" ");
+          } else if (attr2 === "text") {
+            value = elements.text()?.trim() || "";
+          } else if (attr2 === "html") {
+            value = elements.html() || "";
+          } else if (attr2 === "all") {
+            value = elements.toString() || "";
+          } else {
+            value = elements.attr(attr2) || "";
+          }
+        }
+      } else if (selector) {
+        value = $el.find(selector).text()?.trim() || "";
+      }
+    } catch {
+    }
+    if (replacePattern) {
+      try {
+        const regex = new RegExp(replacePattern, "g");
+        value = value.replace(regex, replaceReplacement);
+      } catch {
+      }
+    }
+    return value;
+  }
+  // ==================== 搜索 ====================
+  /**
+   * 搜索书籍
+   */
+  async search(keyword2, searchUrl, rules2) {
+    const results = [];
+    try {
+      let finalUrl = searchUrl;
+      let requestOptions = {};
+      const jsonMatch = searchUrl.match(/^(.+?),\s*(\{.+\})$/s);
+      if (jsonMatch) {
+        finalUrl = jsonMatch[1].trim();
+        try {
+          const config = JSON.parse(jsonMatch[2]);
+          requestOptions = {
+            method: config.method?.toUpperCase(),
+            body: config.body,
+            headers: config.headers,
+            charset: config.charset
+          };
+          if (requestOptions.method === "POST" && !requestOptions.headers?.["Content-Type"]) {
+            requestOptions.headers = {
+              ...requestOptions.headers,
+              "Content-Type": "application/x-www-form-urlencoded"
+            };
+          }
+        } catch (e) {
+          console.warn(`[${this.sourceName}] Failed to parse searchUrl config:`, e);
+        }
+      }
+      finalUrl = this.parseUrlTemplate(finalUrl, { key: keyword2 });
+      if (!finalUrl.startsWith("http://") && !finalUrl.startsWith("https://")) {
+        finalUrl = this.resolveUrl(finalUrl);
+      }
+      if (requestOptions.body && typeof requestOptions.body === "string") {
+        requestOptions.body = this.parseUrlTemplate(requestOptions.body, { key: keyword2 });
+      }
+      const content = await this.request(finalUrl, requestOptions);
+      const items2 = this.parseList(content, { rule: rules2.bookList }, {
+        name: { rule: rules2.name },
+        author: { rule: rules2.author },
+        bookUrl: { rule: rules2.bookUrl },
+        coverUrl: { rule: rules2.coverUrl },
+        intro: { rule: rules2.intro },
+        kind: { rule: rules2.kind },
+        lastChapter: { rule: rules2.lastChapter },
+        wordCount: { rule: rules2.wordCount }
+      });
+      for (const item of items2) {
+        results.push({
+          name: item.name || "Unknown",
+          author: item.author || "Unknown",
+          bookUrl: this.resolveUrl(item.bookUrl || ""),
+          coverUrl: item.coverUrl ? this.resolveUrl(item.coverUrl) : void 0,
+          intro: item.intro,
+          kind: item.kind,
+          lastChapter: item.lastChapter,
+          wordCount: item.wordCount,
+          sourceId: this.baseUrl,
+          sourceName: this.sourceName
+        });
+      }
+    } catch (e) {
+      console.error(`[${this.sourceName}] Search failed:`, e);
+    }
+    return results;
+  }
+  // ==================== 目录 ====================
+  /**
+   * 获取目录
+   * @param bookUrl 书籍URL
+   * @param rules 解析规则
+   * @param chapterUrlRule 章节URL替换规则（可选）
+   */
+  async getChapters(bookUrl, rules2, chapterUrlRule) {
+    const chapters = [];
+    try {
+      let content = await this.request(bookUrl);
+      let $2 = load(content);
+      const readLink = $2('a[id="read_book"]:contains("在线阅读")').attr("href") || $2('a[id="read_book"]:contains("目录")').attr("href") || $2('a[href*="/txtml_"]').attr("href");
+      if (readLink) {
+        const catalogUrl = readLink.startsWith("http") ? readLink : this.resolveUrl(readLink);
+        content = await this.request(catalogUrl);
+        $2 = load(content);
+      }
+      const responseType = this.detectResponseType(content);
+      if (responseType === "json") {
+        const jsonData = JSON.parse(content);
+        if (!Array.isArray(jsonData.data)) {
+          const bookData = jsonData.data;
+          const catalogUrl = this.parseUrlTemplate(rules2.chapterUrl || "/catalog", bookData);
+          const catalogContent = await this.request(this.resolveUrl(catalogUrl));
+          const catalogJson = JSON.parse(catalogContent);
+          const chapterList = JSONPath({ path: rules2.chapterList || "$.data", json: catalogJson });
+          const chaptersData = chapterList.length === 1 && Array.isArray(chapterList[0]) ? chapterList[0] : chapterList;
+          for (let i = 0; i < chaptersData.length; i++) {
+            const ch = chaptersData[i];
+            let title2 = this.parseValue(String(ch), { rule: rules2.chapterName }, ch);
+            let url = this.parseValue(String(ch), { rule: rules2.chapterUrl }, ch);
+            if (title2 && url) {
+              chapters.push({
+                title: title2,
+                url: this.resolveUrl(url, bookUrl),
+                index: i
+              });
+            }
+          }
+        }
+      } else {
+        let chapterEls = [];
+        if (rules2.chapterList) {
+          const chapterListEl = $2(rules2.chapterList);
+          if (chapterListEl.length > 0) {
+            chapterEls = chapterListEl.find("a").toArray();
+          }
+        }
+        if (chapterEls.length === 0) {
+          const autoSelectors = [
+            "#yulan li a",
+            "#yulan a",
+            ".chapterlist a",
+            ".mlfy_list a",
+            "ul.chapterlist a",
+            'li a[href*="/t/"]',
+            'li a[href*="qiushu.info"]'
+          ];
+          for (const selector of autoSelectors) {
+            const els = $2(selector);
+            if (els.length > 10) {
+              chapterEls = els.toArray();
+              break;
+            }
+          }
+        }
+        for (let i = 0; i < Math.min(chapterEls.length, 500); i++) {
+          const el = chapterEls[i];
+          const $el = $2(el);
+          let title2 = $el.text()?.trim() || "";
+          let url = $el.attr("href") || "";
+          title2 = title2.replace(/正文卷.|正文.|VIP卷.|默认卷.|卷_|VIP章节.|免费章节./g, "").trim();
+          if (title2 && url) {
+            let finalUrl = this.applyChapterUrlRule(url, chapterUrlRule);
+            finalUrl = this.resolveUrl(finalUrl, bookUrl);
+            chapters.push({
+              title: title2,
+              url: finalUrl,
+              index: chapters.length
+            });
+          }
+        }
+      }
+    } catch (e) {
+      console.error(`[${this.sourceName}] Get chapters failed:`, e);
+    }
+    return chapters;
+  }
+  /**
+   * 应用章节URL替换规则
+   * 格式: href##正则##替换
+   * 例如: href##www\.qiushu\.info\/t##wap\.80zw\.la
+   */
+  applyChapterUrlRule(url, chapterUrlRule) {
+    if (!chapterUrlRule || !url) return url;
+    const parts = chapterUrlRule.split("##");
+    if (parts.length < 2) {
+      return url;
+    }
+    const regexPattern = parts[1];
+    const replacement = parts[2] || "";
+    try {
+      const regex = new RegExp(regexPattern, "g");
+      return url.replace(regex, replacement);
+    } catch (e) {
+      console.warn(`[${this.sourceName}] Invalid chapter URL regex: ${regexPattern}`);
+      return url;
+    }
+  }
+  // ==================== 正文 ====================
+  /**
+   * 获取正文
+   */
+  async getContent(chapterUrl, rules2) {
+    let lastError = null;
+    const urlsToTry = [chapterUrl];
+    if (chapterUrl.includes("wap.80zw.la/t/")) {
+      const originalUrl = chapterUrl.replace("wap.80zw.la/t/", "www.qiushu.info/t/");
+      urlsToTry.push(originalUrl);
+    }
+    for (const url of urlsToTry) {
+      try {
+        console.log(`[${this.sourceName}] Fetching content from: ${url}`);
+        const contentHtml = await this.request(url);
+        const $2 = load(contentHtml);
+        let text2 = "";
+        if (rules2.content) {
+          text2 = this.parseValue(contentHtml, { rule: rules2.content });
+          console.log(`[${this.sourceName}] Using rule content: "${rules2.content}" (${text2.length} chars)`);
+        }
+        if (!text2 || text2.length < 50) {
+          const contentSelectors = [
+            ".book_content",
+            // 八零小说使用的选择器
+            "#content",
+            "#nr1",
+            ".content",
+            ".nr1",
+            ".novelContent",
+            "#textbox",
+            ".article_content"
+          ];
+          for (const selector of contentSelectors) {
+            const el = $2(selector);
+            if (el.length > 0) {
+              text2 = el.text()?.trim() || "";
+              if (text2.length > 50) {
+                console.log(`[${this.sourceName}] Found content with fallback selector: ${selector} (${text2.length} chars)`);
+                break;
+              }
+            }
+          }
+        }
+        if (!text2 || text2.length < 50) {
+          const mainContent = $2("body").clone();
+          mainContent.find("script, style, nav, header, footer, .ad, .comment").remove();
+          text2 = mainContent.text()?.trim() || "";
+          console.log(`[${this.sourceName}] Fallback content length: ${text2.length} chars`);
+        }
+        text2 = text2.replace(/&nbsp;/g, " ");
+        text2 = text2.replace(/\s+/g, " ").trim();
+        if (rules2.replaceRegex) {
+          const regexes = Array.isArray(rules2.replaceRegex) ? rules2.replaceRegex : [rules2.replaceRegex];
+          for (const regexPattern of regexes) {
+            if (typeof regexPattern === "string") {
+              try {
+                const parts = regexPattern.split("##");
+                const pattern2 = parts[0];
+                const replacement = parts[1] || "";
+                const regex = new RegExp(pattern2, "g");
+                text2 = text2.replace(regex, replacement);
+                console.log(`[${this.sourceName}] Applied replaceRegex: ${pattern2}`);
+              } catch (e) {
+                console.warn(`[${this.sourceName}] Invalid replaceRegex: ${regexPattern}`, e);
+              }
+            }
+          }
+        }
+        if (!text2 || text2.length < 50) {
+          console.log(`[${this.sourceName}] Content too short or empty, trying next URL`);
+          continue;
+        }
+        const titleEl = $2("h1, .chapter_title, .title, #pt_next, .book_title");
+        const title2 = titleEl.text()?.trim() || "";
+        let nextUrl;
+        const nextSelectors = [
+          "#pt_next a",
+          ".pt_next a",
+          'a:contains("下一章")',
+          'a:contains("下一页")',
+          ".next_chapter a"
+        ];
+        for (const selector of nextSelectors) {
+          const nextEl = $2(selector);
+          if (nextEl.length > 0) {
+            nextUrl = nextEl.attr("href");
+            if (nextUrl) {
+              nextUrl = this.resolveUrl(nextUrl);
+              break;
+            }
+          }
+        }
+        return { title: title2, content: text2, nextUrl };
+      } catch (e) {
+        lastError = e;
+        console.warn(`[${this.sourceName}] Failed to fetch from ${url}:`, e);
+      }
+    }
+    throw lastError || new Error("Failed to fetch chapter content from all URLs");
+  }
+}
+new UniversalSourceEngine("");
+const LOG_FILE = path.join(process.cwd(), "search_debug.log");
+function logToFile(msg) {
+  try {
+    const time = (/* @__PURE__ */ new Date()).toISOString();
+    fs.appendFileSync(LOG_FILE, `[${time}] ${msg}
+`, { encoding: "utf8" });
+  } catch {
+  }
+}
+fs.writeFileSync(LOG_FILE, "--- Search Service Debug Log ---\n", { encoding: "utf8" });
+try {
+  if (process.platform === "win32") {
+    require("child_process").execSync("chcp 65001", { stdio: "ignore" });
+  }
+} catch {
+}
+class SearchService {
+  constructor() {
+    try {
+      fs.writeFileSync(LOG_FILE, "--- Search Service Debug Log ---\n");
+    } catch {
+    }
+  }
+  /**
+   * 搜索书籍
+   * @param keyword 关键词
+   * @param sources 书源列表
+   * @returns 搜索结果列表
+   */
+  async search(keyword2, sources) {
+    const results = [];
+    const validSources = sources.filter((s) => s.enabled && s.ruleSearch);
+    logToFile(`Start searching: keyword="${keyword2}", validSources=${validSources.length}`);
+    const CONCURRENCY = 5;
+    const BATCH_TIMEOUT = 2e4;
+    for (let i = 0; i < validSources.length; i += CONCURRENCY) {
+      const batch = validSources.slice(i, i + CONCURRENCY);
+      logToFile(`Processing batch ${Math.floor(i / CONCURRENCY) + 1} (${batch.length} sources)`);
+      const tasks = batch.map((source) => this.searchOne(keyword2, source));
+      try {
+        const batchPromise = Promise.allSettled(tasks);
+        const timeoutPromise = new Promise((resolve2) => {
+          setTimeout(() => {
+            logToFile(`Batch ${Math.floor(i / CONCURRENCY) + 1} timed out`);
+            resolve2([]);
+          }, BATCH_TIMEOUT);
+        });
+        const taskResults = await Promise.race([batchPromise, timeoutPromise]);
+        taskResults.forEach((res) => {
+          if (res.status === "fulfilled") {
+            results.push(...res.value);
+          }
+        });
+      } catch (e) {
+        logToFile(`Batch error: ${e.message}`);
+      }
+    }
+    logToFile(`Search completed: total results=${results.length}`);
+    return results;
+  }
+  /**
+   * 搜索书籍 (流式返回结果)
+   * @param keyword 关键词
+   * @param sources 书源列表
+   * @param onProgress 每个书源搜索完成时的回调
+   * @returns 搜索结果列表
+   */
+  async searchWithProgress(keyword2, sources, onProgress) {
+    const allResults = [];
+    const validSources = sources.filter((s) => s.enabled && s.ruleSearch);
+    console.log(`[SEARCH-SERVICE] Start streaming search: keyword="${keyword2}", validSources=${validSources.length}`);
+    logToFile(`Start streaming search: keyword="${keyword2}", validSources=${validSources.length}`);
+    if (validSources.length === 0) {
+      console.log("[SEARCH-SERVICE] No valid sources found!");
+      logToFile("No valid sources found (need enabled source with ruleSearch)");
+      onProgress([]);
+      return [];
+    }
+    const MAX_SOURCES = 30;
+    const sourcesToProcess = validSources.slice(0, MAX_SOURCES);
+    const remainingCount = validSources.length - MAX_SOURCES;
+    console.log(`[SEARCH-SERVICE] Processing ${sourcesToProcess.length} sources${remainingCount > 0 ? ` (${remainingCount} more skipped)` : ""}`);
+    logToFile(`Processing ${sourcesToProcess.length} sources (total: ${validSources.length})`);
+    const GLOBAL_TIMEOUT = 45e3;
+    const startTime = Date.now();
+    const isTimeout = () => Date.now() - startTime > GLOBAL_TIMEOUT;
+    const CONCURRENCY = 5;
+    for (let i = 0; i < sourcesToProcess.length && !isTimeout(); i += CONCURRENCY) {
+      const batch = sourcesToProcess.slice(i, i + CONCURRENCY);
+      const batchNum = Math.floor(i / CONCURRENCY) + 1;
+      const totalBatches = Math.ceil(sourcesToProcess.length / CONCURRENCY);
+      console.log(`[SEARCH-SERVICE] Batch ${batchNum}/${totalBatches}: ${batch.map((s) => s.bookSourceName).join(", ")}`);
+      logToFile(`Processing batch ${batchNum}/${totalBatches}`);
+      const batchPromises = batch.map(async (source) => {
+        if (isTimeout()) {
+          console.log(`[SEARCH-SERVICE] Timeout, skipping ${source.bookSourceName}`);
+          return [];
+        }
+        try {
+          const results = await Promise.race([
+            this.searchOne(keyword2, source),
+            new Promise((resolve2) => setTimeout(resolve2, 6e3)).then(() => {
+              console.log(`[SEARCH-SERVICE] Source timeout: ${source.bookSourceName}`);
+              return [];
+            })
+          ]);
+          onProgress(results);
+          console.log(`[SEARCH-SERVICE] ${source.bookSourceName}: ${results.length} results (${Date.now() - startTime}ms)`);
+          if (results.length > 0) {
+            allResults.push(...results);
+          }
+          return results;
+        } catch (e) {
+          console.error(`[SEARCH-SERVICE] Source error ${source.bookSourceName}:`, e.message);
+          logToFile(`[${source.bookSourceName}] Error: ${e.message}`);
+          onProgress([]);
+          return [];
+        }
+      });
+      await Promise.race([
+        Promise.all(batchPromises),
+        new Promise((resolve2) => setTimeout(resolve2, 1e4)).then(() => "timeout")
+      ]);
+      console.log(`[SEARCH-SERVICE] Batch ${batchNum}/${totalBatches} completed`);
+    }
+    const elapsed = Date.now() - startTime;
+    console.log(`[SEARCH-SERVICE] Search completed: ${allResults.length} results in ${elapsed}ms`);
+    logToFile(`Streaming search completed: total results=${allResults.length}, time=${elapsed}ms`);
+    onProgress([]);
+    return allResults;
+  }
+  /**
+     * 搜索单个书源 - 使用通用引擎
+     */
+  async searchOne(keyword2, source) {
+    const sourceName = source.bookSourceName || "Unknown";
+    const startTime = Date.now();
+    try {
+      const searchRule = source.ruleSearch;
+      const rawSearchUrl = source.searchUrl || searchRule.searchUrl;
+      if (!rawSearchUrl) {
+        console.log(`[${sourceName}] No searchUrl found`);
+        logToFile(`[${sourceName}] No searchUrl found`);
+        return [];
+      }
+      console.log(`[${sourceName}] Using UniversalSourceEngine`);
+      logToFile(`[${sourceName}] Using UniversalSourceEngine`);
+      const engine = new UniversalSourceEngine(source.bookSourceUrl, sourceName);
+      const results = await engine.search(keyword2, rawSearchUrl, {
+        bookList: searchRule.bookList,
+        name: searchRule.name,
+        author: searchRule.author,
+        bookUrl: searchRule.bookUrl,
+        coverUrl: searchRule.coverUrl,
+        intro: searchRule.intro,
+        kind: searchRule.kind,
+        lastChapter: searchRule.lastChapter,
+        wordCount: searchRule.wordCount
+      });
+      const duration = Date.now() - startTime;
+      logToFile(`[${sourceName}] Completed: ${results.length} valid items in ${duration}ms`);
+      console.log(`[${sourceName}] Found ${results.length} books in ${duration}ms`);
+      return results;
+    } catch (e) {
+      const duration = Date.now() - startTime;
+      const errorMsg = e.message || "Unknown error";
+      logToFile(`[${sourceName}] Search failed after ${duration}ms: ${errorMsg}`);
+      console.error(`[${sourceName}] Search error:`, errorMsg);
+      return [];
+    }
+  }
+}
+const searchService = new SearchService();
+class TocService {
+  /**
+   * 获取书籍目录
+   * @param bookUrl 书籍详情页 URL
+   * @param source 书源
+   * @returns 章节列表
+   */
+  /**
+    * 获取书籍目录 - 使用通用引擎
+    */
+  async fetchToc(bookUrl, source) {
+    try {
+      console.log(`[TocService] Fetching TOC for ${bookUrl}`);
+      console.log(`[TocService] Source: ${source.bookSourceName}`);
+      const tocRule = source.ruleToc;
+      if (!tocRule || !tocRule.chapterList) {
+        throw new Error("书源缺少目录规则");
+      }
+      const engine = new UniversalSourceEngine(source.bookSourceUrl, source.bookSourceName);
+      const chapters = await engine.getChapters(bookUrl, {
+        chapterList: tocRule.chapterList,
+        chapterName: tocRule.chapterName,
+        chapterUrl: tocRule.chapterUrl
+      }, tocRule.chapterUrl);
+      console.log(`[TocService] Total chapters: ${chapters.length}`);
+      if (chapters.length === 0) {
+        console.log(`[TocService] WARNING: No chapters parsed!`);
+        return [];
+      }
+      return chapters;
+    } catch (e) {
+      console.error("[TocService] Failed to fetch TOC:", e);
+      throw new Error(`获取目录失败: ${e.message}`);
+    }
+  }
+}
+const tocService = new TocService();
 class CssParser {
   /**
    * 从 HTML 中解析出文本
@@ -64187,1691 +66745,6 @@ class XPathParser {
   }
 }
 const xPathParser = new XPathParser();
-class Hooks {
-  /**
-   * @callback HookCallback
-   * @this {*|Jsep} this
-   * @param {Jsep} env
-   * @returns: void
-   */
-  /**
-   * Adds the given callback to the list of callbacks for the given hook.
-   *
-   * The callback will be invoked when the hook it is registered for is run.
-   *
-   * One callback function can be registered to multiple hooks and the same hook multiple times.
-   *
-   * @param {string|object} name The name of the hook, or an object of callbacks keyed by name
-   * @param {HookCallback|boolean} callback The callback function which is given environment variables.
-   * @param {?boolean} [first=false] Will add the hook to the top of the list (defaults to the bottom)
-   * @public
-   */
-  add(name2, callback, first2) {
-    if (typeof arguments[0] != "string") {
-      for (let name3 in arguments[0]) {
-        this.add(name3, arguments[0][name3], arguments[1]);
-      }
-    } else {
-      (Array.isArray(name2) ? name2 : [name2]).forEach(function(name3) {
-        this[name3] = this[name3] || [];
-        if (callback) {
-          this[name3][first2 ? "unshift" : "push"](callback);
-        }
-      }, this);
-    }
-  }
-  /**
-   * Runs a hook invoking all registered callbacks with the given environment variables.
-   *
-   * Callbacks will be invoked synchronously and in the order in which they were registered.
-   *
-   * @param {string} name The name of the hook.
-   * @param {Object<string, any>} env The environment variables of the hook passed to all callbacks registered.
-   * @public
-   */
-  run(name2, env2) {
-    this[name2] = this[name2] || [];
-    this[name2].forEach(function(callback) {
-      callback.call(env2 && env2.context ? env2.context : env2, env2);
-    });
-  }
-}
-class Plugins {
-  constructor(jsep2) {
-    this.jsep = jsep2;
-    this.registered = {};
-  }
-  /**
-   * @callback PluginSetup
-   * @this {Jsep} jsep
-   * @returns: void
-   */
-  /**
-   * Adds the given plugin(s) to the registry
-   *
-   * @param {object} plugins
-   * @param {string} plugins.name The name of the plugin
-   * @param {PluginSetup} plugins.init The init function
-   * @public
-   */
-  register(...plugins) {
-    plugins.forEach((plugin2) => {
-      if (typeof plugin2 !== "object" || !plugin2.name || !plugin2.init) {
-        throw new Error("Invalid JSEP plugin format");
-      }
-      if (this.registered[plugin2.name]) {
-        return;
-      }
-      plugin2.init(this.jsep);
-      this.registered[plugin2.name] = plugin2;
-    });
-  }
-}
-class Jsep {
-  /**
-   * @returns {string}
-   */
-  static get version() {
-    return "1.4.0";
-  }
-  /**
-   * @returns {string}
-   */
-  static toString() {
-    return "JavaScript Expression Parser (JSEP) v" + Jsep.version;
-  }
-  // ==================== CONFIG ================================
-  /**
-   * @method addUnaryOp
-   * @param {string} op_name The name of the unary op to add
-   * @returns {Jsep}
-   */
-  static addUnaryOp(op_name) {
-    Jsep.max_unop_len = Math.max(op_name.length, Jsep.max_unop_len);
-    Jsep.unary_ops[op_name] = 1;
-    return Jsep;
-  }
-  /**
-   * @method jsep.addBinaryOp
-   * @param {string} op_name The name of the binary op to add
-   * @param {number} precedence The precedence of the binary op (can be a float). Higher number = higher precedence
-   * @param {boolean} [isRightAssociative=false] whether operator is right-associative
-   * @returns {Jsep}
-   */
-  static addBinaryOp(op_name, precedence, isRightAssociative) {
-    Jsep.max_binop_len = Math.max(op_name.length, Jsep.max_binop_len);
-    Jsep.binary_ops[op_name] = precedence;
-    if (isRightAssociative) {
-      Jsep.right_associative.add(op_name);
-    } else {
-      Jsep.right_associative.delete(op_name);
-    }
-    return Jsep;
-  }
-  /**
-   * @method addIdentifierChar
-   * @param {string} char The additional character to treat as a valid part of an identifier
-   * @returns {Jsep}
-   */
-  static addIdentifierChar(char) {
-    Jsep.additional_identifier_chars.add(char);
-    return Jsep;
-  }
-  /**
-   * @method addLiteral
-   * @param {string} literal_name The name of the literal to add
-   * @param {*} literal_value The value of the literal
-   * @returns {Jsep}
-   */
-  static addLiteral(literal_name, literal_value) {
-    Jsep.literals[literal_name] = literal_value;
-    return Jsep;
-  }
-  /**
-   * @method removeUnaryOp
-   * @param {string} op_name The name of the unary op to remove
-   * @returns {Jsep}
-   */
-  static removeUnaryOp(op_name) {
-    delete Jsep.unary_ops[op_name];
-    if (op_name.length === Jsep.max_unop_len) {
-      Jsep.max_unop_len = Jsep.getMaxKeyLen(Jsep.unary_ops);
-    }
-    return Jsep;
-  }
-  /**
-   * @method removeAllUnaryOps
-   * @returns {Jsep}
-   */
-  static removeAllUnaryOps() {
-    Jsep.unary_ops = {};
-    Jsep.max_unop_len = 0;
-    return Jsep;
-  }
-  /**
-   * @method removeIdentifierChar
-   * @param {string} char The additional character to stop treating as a valid part of an identifier
-   * @returns {Jsep}
-   */
-  static removeIdentifierChar(char) {
-    Jsep.additional_identifier_chars.delete(char);
-    return Jsep;
-  }
-  /**
-   * @method removeBinaryOp
-   * @param {string} op_name The name of the binary op to remove
-   * @returns {Jsep}
-   */
-  static removeBinaryOp(op_name) {
-    delete Jsep.binary_ops[op_name];
-    if (op_name.length === Jsep.max_binop_len) {
-      Jsep.max_binop_len = Jsep.getMaxKeyLen(Jsep.binary_ops);
-    }
-    Jsep.right_associative.delete(op_name);
-    return Jsep;
-  }
-  /**
-   * @method removeAllBinaryOps
-   * @returns {Jsep}
-   */
-  static removeAllBinaryOps() {
-    Jsep.binary_ops = {};
-    Jsep.max_binop_len = 0;
-    return Jsep;
-  }
-  /**
-   * @method removeLiteral
-   * @param {string} literal_name The name of the literal to remove
-   * @returns {Jsep}
-   */
-  static removeLiteral(literal_name) {
-    delete Jsep.literals[literal_name];
-    return Jsep;
-  }
-  /**
-   * @method removeAllLiterals
-   * @returns {Jsep}
-   */
-  static removeAllLiterals() {
-    Jsep.literals = {};
-    return Jsep;
-  }
-  // ==================== END CONFIG ============================
-  /**
-   * @returns {string}
-   */
-  get char() {
-    return this.expr.charAt(this.index);
-  }
-  /**
-   * @returns {number}
-   */
-  get code() {
-    return this.expr.charCodeAt(this.index);
-  }
-  /**
-   * @param {string} expr a string with the passed in express
-   * @returns Jsep
-   */
-  constructor(expr) {
-    this.expr = expr;
-    this.index = 0;
-  }
-  /**
-   * static top-level parser
-   * @returns {jsep.Expression}
-   */
-  static parse(expr) {
-    return new Jsep(expr).parse();
-  }
-  /**
-   * Get the longest key length of any object
-   * @param {object} obj
-   * @returns {number}
-   */
-  static getMaxKeyLen(obj) {
-    return Math.max(0, ...Object.keys(obj).map((k) => k.length));
-  }
-  /**
-   * `ch` is a character code in the next three functions
-   * @param {number} ch
-   * @returns {boolean}
-   */
-  static isDecimalDigit(ch) {
-    return ch >= 48 && ch <= 57;
-  }
-  /**
-   * Returns the precedence of a binary operator or `0` if it isn't a binary operator. Can be float.
-   * @param {string} op_val
-   * @returns {number}
-   */
-  static binaryPrecedence(op_val) {
-    return Jsep.binary_ops[op_val] || 0;
-  }
-  /**
-   * Looks for start of identifier
-   * @param {number} ch
-   * @returns {boolean}
-   */
-  static isIdentifierStart(ch) {
-    return ch >= 65 && ch <= 90 || // A...Z
-    ch >= 97 && ch <= 122 || // a...z
-    ch >= 128 && !Jsep.binary_ops[String.fromCharCode(ch)] || // any non-ASCII that is not an operator
-    Jsep.additional_identifier_chars.has(String.fromCharCode(ch));
-  }
-  /**
-   * @param {number} ch
-   * @returns {boolean}
-   */
-  static isIdentifierPart(ch) {
-    return Jsep.isIdentifierStart(ch) || Jsep.isDecimalDigit(ch);
-  }
-  /**
-   * throw error at index of the expression
-   * @param {string} message
-   * @throws
-   */
-  throwError(message) {
-    const error = new Error(message + " at character " + this.index);
-    error.index = this.index;
-    error.description = message;
-    throw error;
-  }
-  /**
-   * Run a given hook
-   * @param {string} name
-   * @param {jsep.Expression|false} [node]
-   * @returns {?jsep.Expression}
-   */
-  runHook(name2, node2) {
-    if (Jsep.hooks[name2]) {
-      const env2 = {
-        context: this,
-        node: node2
-      };
-      Jsep.hooks.run(name2, env2);
-      return env2.node;
-    }
-    return node2;
-  }
-  /**
-   * Runs a given hook until one returns a node
-   * @param {string} name
-   * @returns {?jsep.Expression}
-   */
-  searchHook(name2) {
-    if (Jsep.hooks[name2]) {
-      const env2 = {
-        context: this
-      };
-      Jsep.hooks[name2].find(function(callback) {
-        callback.call(env2.context, env2);
-        return env2.node;
-      });
-      return env2.node;
-    }
-  }
-  /**
-   * Push `index` up to the next non-space character
-   */
-  gobbleSpaces() {
-    let ch = this.code;
-    while (ch === Jsep.SPACE_CODE || ch === Jsep.TAB_CODE || ch === Jsep.LF_CODE || ch === Jsep.CR_CODE) {
-      ch = this.expr.charCodeAt(++this.index);
-    }
-    this.runHook("gobble-spaces");
-  }
-  /**
-   * Top-level method to parse all expressions and returns compound or single node
-   * @returns {jsep.Expression}
-   */
-  parse() {
-    this.runHook("before-all");
-    const nodes = this.gobbleExpressions();
-    const node2 = nodes.length === 1 ? nodes[0] : {
-      type: Jsep.COMPOUND,
-      body: nodes
-    };
-    return this.runHook("after-all", node2);
-  }
-  /**
-   * top-level parser (but can be reused within as well)
-   * @param {number} [untilICode]
-   * @returns {jsep.Expression[]}
-   */
-  gobbleExpressions(untilICode) {
-    let nodes = [], ch_i, node2;
-    while (this.index < this.expr.length) {
-      ch_i = this.code;
-      if (ch_i === Jsep.SEMCOL_CODE || ch_i === Jsep.COMMA_CODE) {
-        this.index++;
-      } else {
-        if (node2 = this.gobbleExpression()) {
-          nodes.push(node2);
-        } else if (this.index < this.expr.length) {
-          if (ch_i === untilICode) {
-            break;
-          }
-          this.throwError('Unexpected "' + this.char + '"');
-        }
-      }
-    }
-    return nodes;
-  }
-  /**
-   * The main parsing function.
-   * @returns {?jsep.Expression}
-   */
-  gobbleExpression() {
-    const node2 = this.searchHook("gobble-expression") || this.gobbleBinaryExpression();
-    this.gobbleSpaces();
-    return this.runHook("after-expression", node2);
-  }
-  /**
-   * Search for the operation portion of the string (e.g. `+`, `===`)
-   * Start by taking the longest possible binary operations (3 characters: `===`, `!==`, `>>>`)
-   * and move down from 3 to 2 to 1 character until a matching binary operation is found
-   * then, return that binary operation
-   * @returns {string|boolean}
-   */
-  gobbleBinaryOp() {
-    this.gobbleSpaces();
-    let to_check = this.expr.substr(this.index, Jsep.max_binop_len);
-    let tc_len = to_check.length;
-    while (tc_len > 0) {
-      if (Jsep.binary_ops.hasOwnProperty(to_check) && (!Jsep.isIdentifierStart(this.code) || this.index + to_check.length < this.expr.length && !Jsep.isIdentifierPart(this.expr.charCodeAt(this.index + to_check.length)))) {
-        this.index += tc_len;
-        return to_check;
-      }
-      to_check = to_check.substr(0, --tc_len);
-    }
-    return false;
-  }
-  /**
-   * This function is responsible for gobbling an individual expression,
-   * e.g. `1`, `1+2`, `a+(b*2)-Math.sqrt(2)`
-   * @returns {?jsep.BinaryExpression}
-   */
-  gobbleBinaryExpression() {
-    let node2, biop, prec, stack, biop_info, left, right, i, cur_biop;
-    left = this.gobbleToken();
-    if (!left) {
-      return left;
-    }
-    biop = this.gobbleBinaryOp();
-    if (!biop) {
-      return left;
-    }
-    biop_info = {
-      value: biop,
-      prec: Jsep.binaryPrecedence(biop),
-      right_a: Jsep.right_associative.has(biop)
-    };
-    right = this.gobbleToken();
-    if (!right) {
-      this.throwError("Expected expression after " + biop);
-    }
-    stack = [left, biop_info, right];
-    while (biop = this.gobbleBinaryOp()) {
-      prec = Jsep.binaryPrecedence(biop);
-      if (prec === 0) {
-        this.index -= biop.length;
-        break;
-      }
-      biop_info = {
-        value: biop,
-        prec,
-        right_a: Jsep.right_associative.has(biop)
-      };
-      cur_biop = biop;
-      const comparePrev = (prev2) => biop_info.right_a && prev2.right_a ? prec > prev2.prec : prec <= prev2.prec;
-      while (stack.length > 2 && comparePrev(stack[stack.length - 2])) {
-        right = stack.pop();
-        biop = stack.pop().value;
-        left = stack.pop();
-        node2 = {
-          type: Jsep.BINARY_EXP,
-          operator: biop,
-          left,
-          right
-        };
-        stack.push(node2);
-      }
-      node2 = this.gobbleToken();
-      if (!node2) {
-        this.throwError("Expected expression after " + cur_biop);
-      }
-      stack.push(biop_info, node2);
-    }
-    i = stack.length - 1;
-    node2 = stack[i];
-    while (i > 1) {
-      node2 = {
-        type: Jsep.BINARY_EXP,
-        operator: stack[i - 1].value,
-        left: stack[i - 2],
-        right: node2
-      };
-      i -= 2;
-    }
-    return node2;
-  }
-  /**
-   * An individual part of a binary expression:
-   * e.g. `foo.bar(baz)`, `1`, `"abc"`, `(a % 2)` (because it's in parenthesis)
-   * @returns {boolean|jsep.Expression}
-   */
-  gobbleToken() {
-    let ch, to_check, tc_len, node2;
-    this.gobbleSpaces();
-    node2 = this.searchHook("gobble-token");
-    if (node2) {
-      return this.runHook("after-token", node2);
-    }
-    ch = this.code;
-    if (Jsep.isDecimalDigit(ch) || ch === Jsep.PERIOD_CODE) {
-      return this.gobbleNumericLiteral();
-    }
-    if (ch === Jsep.SQUOTE_CODE || ch === Jsep.DQUOTE_CODE) {
-      node2 = this.gobbleStringLiteral();
-    } else if (ch === Jsep.OBRACK_CODE) {
-      node2 = this.gobbleArray();
-    } else {
-      to_check = this.expr.substr(this.index, Jsep.max_unop_len);
-      tc_len = to_check.length;
-      while (tc_len > 0) {
-        if (Jsep.unary_ops.hasOwnProperty(to_check) && (!Jsep.isIdentifierStart(this.code) || this.index + to_check.length < this.expr.length && !Jsep.isIdentifierPart(this.expr.charCodeAt(this.index + to_check.length)))) {
-          this.index += tc_len;
-          const argument = this.gobbleToken();
-          if (!argument) {
-            this.throwError("missing unaryOp argument");
-          }
-          return this.runHook("after-token", {
-            type: Jsep.UNARY_EXP,
-            operator: to_check,
-            argument,
-            prefix: true
-          });
-        }
-        to_check = to_check.substr(0, --tc_len);
-      }
-      if (Jsep.isIdentifierStart(ch)) {
-        node2 = this.gobbleIdentifier();
-        if (Jsep.literals.hasOwnProperty(node2.name)) {
-          node2 = {
-            type: Jsep.LITERAL,
-            value: Jsep.literals[node2.name],
-            raw: node2.name
-          };
-        } else if (node2.name === Jsep.this_str) {
-          node2 = {
-            type: Jsep.THIS_EXP
-          };
-        }
-      } else if (ch === Jsep.OPAREN_CODE) {
-        node2 = this.gobbleGroup();
-      }
-    }
-    if (!node2) {
-      return this.runHook("after-token", false);
-    }
-    node2 = this.gobbleTokenProperty(node2);
-    return this.runHook("after-token", node2);
-  }
-  /**
-   * Gobble properties of of identifiers/strings/arrays/groups.
-   * e.g. `foo`, `bar.baz`, `foo['bar'].baz`
-   * It also gobbles function calls:
-   * e.g. `Math.acos(obj.angle)`
-   * @param {jsep.Expression} node
-   * @returns {jsep.Expression}
-   */
-  gobbleTokenProperty(node2) {
-    this.gobbleSpaces();
-    let ch = this.code;
-    while (ch === Jsep.PERIOD_CODE || ch === Jsep.OBRACK_CODE || ch === Jsep.OPAREN_CODE || ch === Jsep.QUMARK_CODE) {
-      let optional;
-      if (ch === Jsep.QUMARK_CODE) {
-        if (this.expr.charCodeAt(this.index + 1) !== Jsep.PERIOD_CODE) {
-          break;
-        }
-        optional = true;
-        this.index += 2;
-        this.gobbleSpaces();
-        ch = this.code;
-      }
-      this.index++;
-      if (ch === Jsep.OBRACK_CODE) {
-        node2 = {
-          type: Jsep.MEMBER_EXP,
-          computed: true,
-          object: node2,
-          property: this.gobbleExpression()
-        };
-        if (!node2.property) {
-          this.throwError('Unexpected "' + this.char + '"');
-        }
-        this.gobbleSpaces();
-        ch = this.code;
-        if (ch !== Jsep.CBRACK_CODE) {
-          this.throwError("Unclosed [");
-        }
-        this.index++;
-      } else if (ch === Jsep.OPAREN_CODE) {
-        node2 = {
-          type: Jsep.CALL_EXP,
-          "arguments": this.gobbleArguments(Jsep.CPAREN_CODE),
-          callee: node2
-        };
-      } else if (ch === Jsep.PERIOD_CODE || optional) {
-        if (optional) {
-          this.index--;
-        }
-        this.gobbleSpaces();
-        node2 = {
-          type: Jsep.MEMBER_EXP,
-          computed: false,
-          object: node2,
-          property: this.gobbleIdentifier()
-        };
-      }
-      if (optional) {
-        node2.optional = true;
-      }
-      this.gobbleSpaces();
-      ch = this.code;
-    }
-    return node2;
-  }
-  /**
-   * Parse simple numeric literals: `12`, `3.4`, `.5`. Do this by using a string to
-   * keep track of everything in the numeric literal and then calling `parseFloat` on that string
-   * @returns {jsep.Literal}
-   */
-  gobbleNumericLiteral() {
-    let number = "", ch, chCode;
-    while (Jsep.isDecimalDigit(this.code)) {
-      number += this.expr.charAt(this.index++);
-    }
-    if (this.code === Jsep.PERIOD_CODE) {
-      number += this.expr.charAt(this.index++);
-      while (Jsep.isDecimalDigit(this.code)) {
-        number += this.expr.charAt(this.index++);
-      }
-    }
-    ch = this.char;
-    if (ch === "e" || ch === "E") {
-      number += this.expr.charAt(this.index++);
-      ch = this.char;
-      if (ch === "+" || ch === "-") {
-        number += this.expr.charAt(this.index++);
-      }
-      while (Jsep.isDecimalDigit(this.code)) {
-        number += this.expr.charAt(this.index++);
-      }
-      if (!Jsep.isDecimalDigit(this.expr.charCodeAt(this.index - 1))) {
-        this.throwError("Expected exponent (" + number + this.char + ")");
-      }
-    }
-    chCode = this.code;
-    if (Jsep.isIdentifierStart(chCode)) {
-      this.throwError("Variable names cannot start with a number (" + number + this.char + ")");
-    } else if (chCode === Jsep.PERIOD_CODE || number.length === 1 && number.charCodeAt(0) === Jsep.PERIOD_CODE) {
-      this.throwError("Unexpected period");
-    }
-    return {
-      type: Jsep.LITERAL,
-      value: parseFloat(number),
-      raw: number
-    };
-  }
-  /**
-   * Parses a string literal, staring with single or double quotes with basic support for escape codes
-   * e.g. `"hello world"`, `'this is\nJSEP'`
-   * @returns {jsep.Literal}
-   */
-  gobbleStringLiteral() {
-    let str = "";
-    const startIndex = this.index;
-    const quote = this.expr.charAt(this.index++);
-    let closed = false;
-    while (this.index < this.expr.length) {
-      let ch = this.expr.charAt(this.index++);
-      if (ch === quote) {
-        closed = true;
-        break;
-      } else if (ch === "\\") {
-        ch = this.expr.charAt(this.index++);
-        switch (ch) {
-          case "n":
-            str += "\n";
-            break;
-          case "r":
-            str += "\r";
-            break;
-          case "t":
-            str += "	";
-            break;
-          case "b":
-            str += "\b";
-            break;
-          case "f":
-            str += "\f";
-            break;
-          case "v":
-            str += "\v";
-            break;
-          default:
-            str += ch;
-        }
-      } else {
-        str += ch;
-      }
-    }
-    if (!closed) {
-      this.throwError('Unclosed quote after "' + str + '"');
-    }
-    return {
-      type: Jsep.LITERAL,
-      value: str,
-      raw: this.expr.substring(startIndex, this.index)
-    };
-  }
-  /**
-   * Gobbles only identifiers
-   * e.g.: `foo`, `_value`, `$x1`
-   * Also, this function checks if that identifier is a literal:
-   * (e.g. `true`, `false`, `null`) or `this`
-   * @returns {jsep.Identifier}
-   */
-  gobbleIdentifier() {
-    let ch = this.code, start = this.index;
-    if (Jsep.isIdentifierStart(ch)) {
-      this.index++;
-    } else {
-      this.throwError("Unexpected " + this.char);
-    }
-    while (this.index < this.expr.length) {
-      ch = this.code;
-      if (Jsep.isIdentifierPart(ch)) {
-        this.index++;
-      } else {
-        break;
-      }
-    }
-    return {
-      type: Jsep.IDENTIFIER,
-      name: this.expr.slice(start, this.index)
-    };
-  }
-  /**
-   * Gobbles a list of arguments within the context of a function call
-   * or array literal. This function also assumes that the opening character
-   * `(` or `[` has already been gobbled, and gobbles expressions and commas
-   * until the terminator character `)` or `]` is encountered.
-   * e.g. `foo(bar, baz)`, `my_func()`, or `[bar, baz]`
-   * @param {number} termination
-   * @returns {jsep.Expression[]}
-   */
-  gobbleArguments(termination) {
-    const args = [];
-    let closed = false;
-    let separator_count = 0;
-    while (this.index < this.expr.length) {
-      this.gobbleSpaces();
-      let ch_i = this.code;
-      if (ch_i === termination) {
-        closed = true;
-        this.index++;
-        if (termination === Jsep.CPAREN_CODE && separator_count && separator_count >= args.length) {
-          this.throwError("Unexpected token " + String.fromCharCode(termination));
-        }
-        break;
-      } else if (ch_i === Jsep.COMMA_CODE) {
-        this.index++;
-        separator_count++;
-        if (separator_count !== args.length) {
-          if (termination === Jsep.CPAREN_CODE) {
-            this.throwError("Unexpected token ,");
-          } else if (termination === Jsep.CBRACK_CODE) {
-            for (let arg = args.length; arg < separator_count; arg++) {
-              args.push(null);
-            }
-          }
-        }
-      } else if (args.length !== separator_count && separator_count !== 0) {
-        this.throwError("Expected comma");
-      } else {
-        const node2 = this.gobbleExpression();
-        if (!node2 || node2.type === Jsep.COMPOUND) {
-          this.throwError("Expected comma");
-        }
-        args.push(node2);
-      }
-    }
-    if (!closed) {
-      this.throwError("Expected " + String.fromCharCode(termination));
-    }
-    return args;
-  }
-  /**
-   * Responsible for parsing a group of things within parentheses `()`
-   * that have no identifier in front (so not a function call)
-   * This function assumes that it needs to gobble the opening parenthesis
-   * and then tries to gobble everything within that parenthesis, assuming
-   * that the next thing it should see is the close parenthesis. If not,
-   * then the expression probably doesn't have a `)`
-   * @returns {boolean|jsep.Expression}
-   */
-  gobbleGroup() {
-    this.index++;
-    let nodes = this.gobbleExpressions(Jsep.CPAREN_CODE);
-    if (this.code === Jsep.CPAREN_CODE) {
-      this.index++;
-      if (nodes.length === 1) {
-        return nodes[0];
-      } else if (!nodes.length) {
-        return false;
-      } else {
-        return {
-          type: Jsep.SEQUENCE_EXP,
-          expressions: nodes
-        };
-      }
-    } else {
-      this.throwError("Unclosed (");
-    }
-  }
-  /**
-   * Responsible for parsing Array literals `[1, 2, 3]`
-   * This function assumes that it needs to gobble the opening bracket
-   * and then tries to gobble the expressions as arguments.
-   * @returns {jsep.ArrayExpression}
-   */
-  gobbleArray() {
-    this.index++;
-    return {
-      type: Jsep.ARRAY_EXP,
-      elements: this.gobbleArguments(Jsep.CBRACK_CODE)
-    };
-  }
-}
-const hooks = new Hooks();
-Object.assign(Jsep, {
-  hooks,
-  plugins: new Plugins(Jsep),
-  // Node Types
-  // ----------
-  // This is the full set of types that any JSEP node can be.
-  // Store them here to save space when minified
-  COMPOUND: "Compound",
-  SEQUENCE_EXP: "SequenceExpression",
-  IDENTIFIER: "Identifier",
-  MEMBER_EXP: "MemberExpression",
-  LITERAL: "Literal",
-  THIS_EXP: "ThisExpression",
-  CALL_EXP: "CallExpression",
-  UNARY_EXP: "UnaryExpression",
-  BINARY_EXP: "BinaryExpression",
-  ARRAY_EXP: "ArrayExpression",
-  TAB_CODE: 9,
-  LF_CODE: 10,
-  CR_CODE: 13,
-  SPACE_CODE: 32,
-  PERIOD_CODE: 46,
-  // '.'
-  COMMA_CODE: 44,
-  // ','
-  SQUOTE_CODE: 39,
-  // single quote
-  DQUOTE_CODE: 34,
-  // double quotes
-  OPAREN_CODE: 40,
-  // (
-  CPAREN_CODE: 41,
-  // )
-  OBRACK_CODE: 91,
-  // [
-  CBRACK_CODE: 93,
-  // ]
-  QUMARK_CODE: 63,
-  // ?
-  SEMCOL_CODE: 59,
-  // ;
-  COLON_CODE: 58,
-  // :
-  // Operations
-  // ----------
-  // Use a quickly-accessible map to store all of the unary operators
-  // Values are set to `1` (it really doesn't matter)
-  unary_ops: {
-    "-": 1,
-    "!": 1,
-    "~": 1,
-    "+": 1
-  },
-  // Also use a map for the binary operations but set their values to their
-  // binary precedence for quick reference (higher number = higher precedence)
-  // see [Order of operations](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Operator_Precedence)
-  binary_ops: {
-    "||": 1,
-    "??": 1,
-    "&&": 2,
-    "|": 3,
-    "^": 4,
-    "&": 5,
-    "==": 6,
-    "!=": 6,
-    "===": 6,
-    "!==": 6,
-    "<": 7,
-    ">": 7,
-    "<=": 7,
-    ">=": 7,
-    "<<": 8,
-    ">>": 8,
-    ">>>": 8,
-    "+": 9,
-    "-": 9,
-    "*": 10,
-    "/": 10,
-    "%": 10,
-    "**": 11
-  },
-  // sets specific binary_ops as right-associative
-  right_associative: /* @__PURE__ */ new Set(["**"]),
-  // Additional valid identifier chars, apart from a-z, A-Z and 0-9 (except on the starting char)
-  additional_identifier_chars: /* @__PURE__ */ new Set(["$", "_"]),
-  // Literals
-  // ----------
-  // Store the values to return for the various literals we may encounter
-  literals: {
-    "true": true,
-    "false": false,
-    "null": null
-  },
-  // Except for `this`, which is special. This could be changed to something like `'self'` as well
-  this_str: "this"
-});
-Jsep.max_unop_len = Jsep.getMaxKeyLen(Jsep.unary_ops);
-Jsep.max_binop_len = Jsep.getMaxKeyLen(Jsep.binary_ops);
-const jsep = (expr) => new Jsep(expr).parse();
-const stdClassProps = Object.getOwnPropertyNames(class Test {
-});
-Object.getOwnPropertyNames(Jsep).filter((prop2) => !stdClassProps.includes(prop2) && jsep[prop2] === void 0).forEach((m) => {
-  jsep[m] = Jsep[m];
-});
-jsep.Jsep = Jsep;
-const CONDITIONAL_EXP = "ConditionalExpression";
-var ternary = {
-  name: "ternary",
-  init(jsep2) {
-    jsep2.hooks.add("after-expression", function gobbleTernary(env2) {
-      if (env2.node && this.code === jsep2.QUMARK_CODE) {
-        this.index++;
-        const test2 = env2.node;
-        const consequent = this.gobbleExpression();
-        if (!consequent) {
-          this.throwError("Expected expression");
-        }
-        this.gobbleSpaces();
-        if (this.code === jsep2.COLON_CODE) {
-          this.index++;
-          const alternate = this.gobbleExpression();
-          if (!alternate) {
-            this.throwError("Expected expression");
-          }
-          env2.node = {
-            type: CONDITIONAL_EXP,
-            test: test2,
-            consequent,
-            alternate
-          };
-          if (test2.operator && jsep2.binary_ops[test2.operator] <= 0.9) {
-            let newTest = test2;
-            while (newTest.right.operator && jsep2.binary_ops[newTest.right.operator] <= 0.9) {
-              newTest = newTest.right;
-            }
-            env2.node.test = newTest.right;
-            newTest.right = env2.node;
-            env2.node = test2;
-          }
-        } else {
-          this.throwError("Expected :");
-        }
-      }
-    });
-  }
-};
-jsep.plugins.register(ternary);
-const FSLASH_CODE = 47;
-const BSLASH_CODE = 92;
-var index = {
-  name: "regex",
-  init(jsep2) {
-    jsep2.hooks.add("gobble-token", function gobbleRegexLiteral(env2) {
-      if (this.code === FSLASH_CODE) {
-        const patternIndex = ++this.index;
-        let inCharSet = false;
-        while (this.index < this.expr.length) {
-          if (this.code === FSLASH_CODE && !inCharSet) {
-            const pattern2 = this.expr.slice(patternIndex, this.index);
-            let flags = "";
-            while (++this.index < this.expr.length) {
-              const code2 = this.code;
-              if (code2 >= 97 && code2 <= 122 || code2 >= 65 && code2 <= 90 || code2 >= 48 && code2 <= 57) {
-                flags += this.char;
-              } else {
-                break;
-              }
-            }
-            let value;
-            try {
-              value = new RegExp(pattern2, flags);
-            } catch (e) {
-              this.throwError(e.message);
-            }
-            env2.node = {
-              type: jsep2.LITERAL,
-              value,
-              raw: this.expr.slice(patternIndex - 1, this.index)
-            };
-            env2.node = this.gobbleTokenProperty(env2.node);
-            return env2.node;
-          }
-          if (this.code === jsep2.OBRACK_CODE) {
-            inCharSet = true;
-          } else if (inCharSet && this.code === jsep2.CBRACK_CODE) {
-            inCharSet = false;
-          }
-          this.index += this.code === BSLASH_CODE ? 2 : 1;
-        }
-        this.throwError("Unclosed Regex");
-      }
-    });
-  }
-};
-const PLUS_CODE = 43;
-const MINUS_CODE = 45;
-const plugin = {
-  name: "assignment",
-  assignmentOperators: /* @__PURE__ */ new Set(["=", "*=", "**=", "/=", "%=", "+=", "-=", "<<=", ">>=", ">>>=", "&=", "^=", "|=", "||=", "&&=", "??="]),
-  updateOperators: [PLUS_CODE, MINUS_CODE],
-  assignmentPrecedence: 0.9,
-  init(jsep2) {
-    const updateNodeTypes = [jsep2.IDENTIFIER, jsep2.MEMBER_EXP];
-    plugin.assignmentOperators.forEach((op) => jsep2.addBinaryOp(op, plugin.assignmentPrecedence, true));
-    jsep2.hooks.add("gobble-token", function gobbleUpdatePrefix(env2) {
-      const code2 = this.code;
-      if (plugin.updateOperators.some((c) => c === code2 && c === this.expr.charCodeAt(this.index + 1))) {
-        this.index += 2;
-        env2.node = {
-          type: "UpdateExpression",
-          operator: code2 === PLUS_CODE ? "++" : "--",
-          argument: this.gobbleTokenProperty(this.gobbleIdentifier()),
-          prefix: true
-        };
-        if (!env2.node.argument || !updateNodeTypes.includes(env2.node.argument.type)) {
-          this.throwError(`Unexpected ${env2.node.operator}`);
-        }
-      }
-    });
-    jsep2.hooks.add("after-token", function gobbleUpdatePostfix(env2) {
-      if (env2.node) {
-        const code2 = this.code;
-        if (plugin.updateOperators.some((c) => c === code2 && c === this.expr.charCodeAt(this.index + 1))) {
-          if (!updateNodeTypes.includes(env2.node.type)) {
-            this.throwError(`Unexpected ${env2.node.operator}`);
-          }
-          this.index += 2;
-          env2.node = {
-            type: "UpdateExpression",
-            operator: code2 === PLUS_CODE ? "++" : "--",
-            argument: env2.node,
-            prefix: false
-          };
-        }
-      }
-    });
-    jsep2.hooks.add("after-expression", function gobbleAssignment(env2) {
-      if (env2.node) {
-        updateBinariesToAssignments(env2.node);
-      }
-    });
-    function updateBinariesToAssignments(node2) {
-      if (plugin.assignmentOperators.has(node2.operator)) {
-        node2.type = "AssignmentExpression";
-        updateBinariesToAssignments(node2.left);
-        updateBinariesToAssignments(node2.right);
-      } else if (!node2.operator) {
-        Object.values(node2).forEach((val2) => {
-          if (val2 && typeof val2 === "object") {
-            updateBinariesToAssignments(val2);
-          }
-        });
-      }
-    }
-  }
-};
-jsep.plugins.register(index, plugin);
-jsep.addUnaryOp("typeof");
-jsep.addLiteral("null", null);
-jsep.addLiteral("undefined", void 0);
-const BLOCKED_PROTO_PROPERTIES = /* @__PURE__ */ new Set(["constructor", "__proto__", "__defineGetter__", "__defineSetter__"]);
-const SafeEval = {
-  /**
-   * @param {jsep.Expression} ast
-   * @param {Record<string, any>} subs
-   */
-  evalAst(ast, subs) {
-    switch (ast.type) {
-      case "BinaryExpression":
-      case "LogicalExpression":
-        return SafeEval.evalBinaryExpression(ast, subs);
-      case "Compound":
-        return SafeEval.evalCompound(ast, subs);
-      case "ConditionalExpression":
-        return SafeEval.evalConditionalExpression(ast, subs);
-      case "Identifier":
-        return SafeEval.evalIdentifier(ast, subs);
-      case "Literal":
-        return SafeEval.evalLiteral(ast, subs);
-      case "MemberExpression":
-        return SafeEval.evalMemberExpression(ast, subs);
-      case "UnaryExpression":
-        return SafeEval.evalUnaryExpression(ast, subs);
-      case "ArrayExpression":
-        return SafeEval.evalArrayExpression(ast, subs);
-      case "CallExpression":
-        return SafeEval.evalCallExpression(ast, subs);
-      case "AssignmentExpression":
-        return SafeEval.evalAssignmentExpression(ast, subs);
-      default:
-        throw SyntaxError("Unexpected expression", ast);
-    }
-  },
-  evalBinaryExpression(ast, subs) {
-    const result = {
-      "||": (a, b) => a || b(),
-      "&&": (a, b) => a && b(),
-      "|": (a, b) => a | b(),
-      "^": (a, b) => a ^ b(),
-      "&": (a, b) => a & b(),
-      // eslint-disable-next-line eqeqeq -- API
-      "==": (a, b) => a == b(),
-      // eslint-disable-next-line eqeqeq -- API
-      "!=": (a, b) => a != b(),
-      "===": (a, b) => a === b(),
-      "!==": (a, b) => a !== b(),
-      "<": (a, b) => a < b(),
-      ">": (a, b) => a > b(),
-      "<=": (a, b) => a <= b(),
-      ">=": (a, b) => a >= b(),
-      "<<": (a, b) => a << b(),
-      ">>": (a, b) => a >> b(),
-      ">>>": (a, b) => a >>> b(),
-      "+": (a, b) => a + b(),
-      "-": (a, b) => a - b(),
-      "*": (a, b) => a * b(),
-      "/": (a, b) => a / b(),
-      "%": (a, b) => a % b()
-    }[ast.operator](SafeEval.evalAst(ast.left, subs), () => SafeEval.evalAst(ast.right, subs));
-    return result;
-  },
-  evalCompound(ast, subs) {
-    let last2;
-    for (let i = 0; i < ast.body.length; i++) {
-      if (ast.body[i].type === "Identifier" && ["var", "let", "const"].includes(ast.body[i].name) && ast.body[i + 1] && ast.body[i + 1].type === "AssignmentExpression") {
-        i += 1;
-      }
-      const expr = ast.body[i];
-      last2 = SafeEval.evalAst(expr, subs);
-    }
-    return last2;
-  },
-  evalConditionalExpression(ast, subs) {
-    if (SafeEval.evalAst(ast.test, subs)) {
-      return SafeEval.evalAst(ast.consequent, subs);
-    }
-    return SafeEval.evalAst(ast.alternate, subs);
-  },
-  evalIdentifier(ast, subs) {
-    if (Object.hasOwn(subs, ast.name)) {
-      return subs[ast.name];
-    }
-    throw ReferenceError(`${ast.name} is not defined`);
-  },
-  evalLiteral(ast) {
-    return ast.value;
-  },
-  evalMemberExpression(ast, subs) {
-    const prop2 = String(
-      // NOTE: `String(value)` throws error when
-      // value has overwritten the toString method to return non-string
-      // i.e. `value = {toString: () => []}`
-      ast.computed ? SafeEval.evalAst(ast.property) : ast.property.name
-      // `object.property` property is Identifier
-    );
-    const obj = SafeEval.evalAst(ast.object, subs);
-    if (obj === void 0 || obj === null) {
-      throw TypeError(`Cannot read properties of ${obj} (reading '${prop2}')`);
-    }
-    if (!Object.hasOwn(obj, prop2) && BLOCKED_PROTO_PROPERTIES.has(prop2)) {
-      throw TypeError(`Cannot read properties of ${obj} (reading '${prop2}')`);
-    }
-    const result = obj[prop2];
-    if (typeof result === "function") {
-      return result.bind(obj);
-    }
-    return result;
-  },
-  evalUnaryExpression(ast, subs) {
-    const result = {
-      "-": (a) => -SafeEval.evalAst(a, subs),
-      "!": (a) => !SafeEval.evalAst(a, subs),
-      "~": (a) => ~SafeEval.evalAst(a, subs),
-      // eslint-disable-next-line no-implicit-coercion -- API
-      "+": (a) => +SafeEval.evalAst(a, subs),
-      typeof: (a) => typeof SafeEval.evalAst(a, subs)
-    }[ast.operator](ast.argument);
-    return result;
-  },
-  evalArrayExpression(ast, subs) {
-    return ast.elements.map((el) => SafeEval.evalAst(el, subs));
-  },
-  evalCallExpression(ast, subs) {
-    const args = ast.arguments.map((arg) => SafeEval.evalAst(arg, subs));
-    const func = SafeEval.evalAst(ast.callee, subs);
-    return func(...args);
-  },
-  evalAssignmentExpression(ast, subs) {
-    if (ast.left.type !== "Identifier") {
-      throw SyntaxError("Invalid left-hand side in assignment");
-    }
-    const id2 = ast.left.name;
-    const value = SafeEval.evalAst(ast.right, subs);
-    subs[id2] = value;
-    return subs[id2];
-  }
-};
-class SafeScript {
-  /**
-   * @param {string} expr Expression to evaluate
-   */
-  constructor(expr) {
-    this.code = expr;
-    this.ast = jsep(this.code);
-  }
-  /**
-   * @param {object} context Object whose items will be added
-   *   to evaluation
-   * @returns {EvaluatedResult} Result of evaluated code
-   */
-  runInNewContext(context) {
-    const keyMap = Object.assign(/* @__PURE__ */ Object.create(null), context);
-    return SafeEval.evalAst(this.ast, keyMap);
-  }
-}
-function push(arr, item) {
-  arr = arr.slice();
-  arr.push(item);
-  return arr;
-}
-function unshift(item, arr) {
-  arr = arr.slice();
-  arr.unshift(item);
-  return arr;
-}
-class NewError extends Error {
-  /**
-   * @param {AnyResult} value The evaluated scalar value
-   */
-  constructor(value) {
-    super('JSONPath should not be called with "new" (it prevents return of (unwrapped) scalar values)');
-    this.avoidNew = true;
-    this.value = value;
-    this.name = "NewError";
-  }
-}
-function JSONPath(opts, expr, obj, callback, otherTypeCallback) {
-  if (!(this instanceof JSONPath)) {
-    try {
-      return new JSONPath(opts, expr, obj, callback, otherTypeCallback);
-    } catch (e) {
-      if (!e.avoidNew) {
-        throw e;
-      }
-      return e.value;
-    }
-  }
-  if (typeof opts === "string") {
-    otherTypeCallback = callback;
-    callback = obj;
-    obj = expr;
-    expr = opts;
-    opts = null;
-  }
-  const optObj = opts && typeof opts === "object";
-  opts = opts || {};
-  this.json = opts.json || obj;
-  this.path = opts.path || expr;
-  this.resultType = opts.resultType || "value";
-  this.flatten = opts.flatten || false;
-  this.wrap = Object.hasOwn(opts, "wrap") ? opts.wrap : true;
-  this.sandbox = opts.sandbox || {};
-  this.eval = opts.eval === void 0 ? "safe" : opts.eval;
-  this.ignoreEvalErrors = typeof opts.ignoreEvalErrors === "undefined" ? false : opts.ignoreEvalErrors;
-  this.parent = opts.parent || null;
-  this.parentProperty = opts.parentProperty || null;
-  this.callback = opts.callback || callback || null;
-  this.otherTypeCallback = opts.otherTypeCallback || otherTypeCallback || function() {
-    throw new TypeError("You must supply an otherTypeCallback callback option with the @other() operator.");
-  };
-  if (opts.autostart !== false) {
-    const args = {
-      path: optObj ? opts.path : expr
-    };
-    if (!optObj) {
-      args.json = obj;
-    } else if ("json" in opts) {
-      args.json = opts.json;
-    }
-    const ret = this.evaluate(args);
-    if (!ret || typeof ret !== "object") {
-      throw new NewError(ret);
-    }
-    return ret;
-  }
-}
-JSONPath.prototype.evaluate = function(expr, json, callback, otherTypeCallback) {
-  let currParent = this.parent, currParentProperty = this.parentProperty;
-  let {
-    flatten,
-    wrap: wrap2
-  } = this;
-  this.currResultType = this.resultType;
-  this.currEval = this.eval;
-  this.currSandbox = this.sandbox;
-  callback = callback || this.callback;
-  this.currOtherTypeCallback = otherTypeCallback || this.otherTypeCallback;
-  json = json || this.json;
-  expr = expr || this.path;
-  if (expr && typeof expr === "object" && !Array.isArray(expr)) {
-    if (!expr.path && expr.path !== "") {
-      throw new TypeError('You must supply a "path" property when providing an object argument to JSONPath.evaluate().');
-    }
-    if (!Object.hasOwn(expr, "json")) {
-      throw new TypeError('You must supply a "json" property when providing an object argument to JSONPath.evaluate().');
-    }
-    ({
-      json
-    } = expr);
-    flatten = Object.hasOwn(expr, "flatten") ? expr.flatten : flatten;
-    this.currResultType = Object.hasOwn(expr, "resultType") ? expr.resultType : this.currResultType;
-    this.currSandbox = Object.hasOwn(expr, "sandbox") ? expr.sandbox : this.currSandbox;
-    wrap2 = Object.hasOwn(expr, "wrap") ? expr.wrap : wrap2;
-    this.currEval = Object.hasOwn(expr, "eval") ? expr.eval : this.currEval;
-    callback = Object.hasOwn(expr, "callback") ? expr.callback : callback;
-    this.currOtherTypeCallback = Object.hasOwn(expr, "otherTypeCallback") ? expr.otherTypeCallback : this.currOtherTypeCallback;
-    currParent = Object.hasOwn(expr, "parent") ? expr.parent : currParent;
-    currParentProperty = Object.hasOwn(expr, "parentProperty") ? expr.parentProperty : currParentProperty;
-    expr = expr.path;
-  }
-  currParent = currParent || null;
-  currParentProperty = currParentProperty || null;
-  if (Array.isArray(expr)) {
-    expr = JSONPath.toPathString(expr);
-  }
-  if (!expr && expr !== "" || !json) {
-    return void 0;
-  }
-  const exprList = JSONPath.toPathArray(expr);
-  if (exprList[0] === "$" && exprList.length > 1) {
-    exprList.shift();
-  }
-  this._hasParentSelector = null;
-  const result = this._trace(exprList, json, ["$"], currParent, currParentProperty, callback).filter(function(ea) {
-    return ea && !ea.isParentSelector;
-  });
-  if (!result.length) {
-    return wrap2 ? [] : void 0;
-  }
-  if (!wrap2 && result.length === 1 && !result[0].hasArrExpr) {
-    return this._getPreferredOutput(result[0]);
-  }
-  return result.reduce((rslt, ea) => {
-    const valOrPath = this._getPreferredOutput(ea);
-    if (flatten && Array.isArray(valOrPath)) {
-      rslt = rslt.concat(valOrPath);
-    } else {
-      rslt.push(valOrPath);
-    }
-    return rslt;
-  }, []);
-};
-JSONPath.prototype._getPreferredOutput = function(ea) {
-  const resultType = this.currResultType;
-  switch (resultType) {
-    case "all": {
-      const path2 = Array.isArray(ea.path) ? ea.path : JSONPath.toPathArray(ea.path);
-      ea.pointer = JSONPath.toPointer(path2);
-      ea.path = typeof ea.path === "string" ? ea.path : JSONPath.toPathString(ea.path);
-      return ea;
-    }
-    case "value":
-    case "parent":
-    case "parentProperty":
-      return ea[resultType];
-    case "path":
-      return JSONPath.toPathString(ea[resultType]);
-    case "pointer":
-      return JSONPath.toPointer(ea.path);
-    default:
-      throw new TypeError("Unknown result type");
-  }
-};
-JSONPath.prototype._handleCallback = function(fullRetObj, callback, type2) {
-  if (callback) {
-    const preferredOutput = this._getPreferredOutput(fullRetObj);
-    fullRetObj.path = typeof fullRetObj.path === "string" ? fullRetObj.path : JSONPath.toPathString(fullRetObj.path);
-    callback(preferredOutput, type2, fullRetObj);
-  }
-};
-JSONPath.prototype._trace = function(expr, val2, path2, parent2, parentPropName, callback, hasArrExpr, literalPriority) {
-  let retObj;
-  if (!expr.length) {
-    retObj = {
-      path: path2,
-      value: val2,
-      parent: parent2,
-      parentProperty: parentPropName,
-      hasArrExpr
-    };
-    this._handleCallback(retObj, callback, "value");
-    return retObj;
-  }
-  const loc = expr[0], x = expr.slice(1);
-  const ret = [];
-  function addRet(elems) {
-    if (Array.isArray(elems)) {
-      elems.forEach((t) => {
-        ret.push(t);
-      });
-    } else {
-      ret.push(elems);
-    }
-  }
-  if ((typeof loc !== "string" || literalPriority) && val2 && Object.hasOwn(val2, loc)) {
-    addRet(this._trace(x, val2[loc], push(path2, loc), val2, loc, callback, hasArrExpr));
-  } else if (loc === "*") {
-    this._walk(val2, (m) => {
-      addRet(this._trace(x, val2[m], push(path2, m), val2, m, callback, true, true));
-    });
-  } else if (loc === "..") {
-    addRet(this._trace(x, val2, path2, parent2, parentPropName, callback, hasArrExpr));
-    this._walk(val2, (m) => {
-      if (typeof val2[m] === "object") {
-        addRet(this._trace(expr.slice(), val2[m], push(path2, m), val2, m, callback, true));
-      }
-    });
-  } else if (loc === "^") {
-    this._hasParentSelector = true;
-    return {
-      path: path2.slice(0, -1),
-      expr: x,
-      isParentSelector: true
-    };
-  } else if (loc === "~") {
-    retObj = {
-      path: push(path2, loc),
-      value: parentPropName,
-      parent: parent2,
-      parentProperty: null
-    };
-    this._handleCallback(retObj, callback, "property");
-    return retObj;
-  } else if (loc === "$") {
-    addRet(this._trace(x, val2, path2, null, null, callback, hasArrExpr));
-  } else if (/^(-?\d*):(-?\d*):?(\d*)$/u.test(loc)) {
-    addRet(this._slice(loc, x, val2, path2, parent2, parentPropName, callback));
-  } else if (loc.indexOf("?(") === 0) {
-    if (this.currEval === false) {
-      throw new Error("Eval [?(expr)] prevented in JSONPath expression.");
-    }
-    const safeLoc = loc.replace(/^\?\((.*?)\)$/u, "$1");
-    const nested = /@.?([^?]*)[['](\??\(.*?\))(?!.\)\])[\]']/gu.exec(safeLoc);
-    if (nested) {
-      this._walk(val2, (m) => {
-        const npath = [nested[2]];
-        const nvalue = nested[1] ? val2[m][nested[1]] : val2[m];
-        const filterResults = this._trace(npath, nvalue, path2, parent2, parentPropName, callback, true);
-        if (filterResults.length > 0) {
-          addRet(this._trace(x, val2[m], push(path2, m), val2, m, callback, true));
-        }
-      });
-    } else {
-      this._walk(val2, (m) => {
-        if (this._eval(safeLoc, val2[m], m, path2, parent2, parentPropName)) {
-          addRet(this._trace(x, val2[m], push(path2, m), val2, m, callback, true));
-        }
-      });
-    }
-  } else if (loc[0] === "(") {
-    if (this.currEval === false) {
-      throw new Error("Eval [(expr)] prevented in JSONPath expression.");
-    }
-    addRet(this._trace(unshift(this._eval(loc, val2, path2.at(-1), path2.slice(0, -1), parent2, parentPropName), x), val2, path2, parent2, parentPropName, callback, hasArrExpr));
-  } else if (loc[0] === "@") {
-    let addType = false;
-    const valueType = loc.slice(1, -2);
-    switch (valueType) {
-      case "scalar":
-        if (!val2 || !["object", "function"].includes(typeof val2)) {
-          addType = true;
-        }
-        break;
-      case "boolean":
-      case "string":
-      case "undefined":
-      case "function":
-        if (typeof val2 === valueType) {
-          addType = true;
-        }
-        break;
-      case "integer":
-        if (Number.isFinite(val2) && !(val2 % 1)) {
-          addType = true;
-        }
-        break;
-      case "number":
-        if (Number.isFinite(val2)) {
-          addType = true;
-        }
-        break;
-      case "nonFinite":
-        if (typeof val2 === "number" && !Number.isFinite(val2)) {
-          addType = true;
-        }
-        break;
-      case "object":
-        if (val2 && typeof val2 === valueType) {
-          addType = true;
-        }
-        break;
-      case "array":
-        if (Array.isArray(val2)) {
-          addType = true;
-        }
-        break;
-      case "other":
-        addType = this.currOtherTypeCallback(val2, path2, parent2, parentPropName);
-        break;
-      case "null":
-        if (val2 === null) {
-          addType = true;
-        }
-        break;
-      /* c8 ignore next 2 */
-      default:
-        throw new TypeError("Unknown value type " + valueType);
-    }
-    if (addType) {
-      retObj = {
-        path: path2,
-        value: val2,
-        parent: parent2,
-        parentProperty: parentPropName
-      };
-      this._handleCallback(retObj, callback, "value");
-      return retObj;
-    }
-  } else if (loc[0] === "`" && val2 && Object.hasOwn(val2, loc.slice(1))) {
-    const locProp = loc.slice(1);
-    addRet(this._trace(x, val2[locProp], push(path2, locProp), val2, locProp, callback, hasArrExpr, true));
-  } else if (loc.includes(",")) {
-    const parts = loc.split(",");
-    for (const part of parts) {
-      addRet(this._trace(unshift(part, x), val2, path2, parent2, parentPropName, callback, true));
-    }
-  } else if (!literalPriority && val2 && Object.hasOwn(val2, loc)) {
-    addRet(this._trace(x, val2[loc], push(path2, loc), val2, loc, callback, hasArrExpr, true));
-  }
-  if (this._hasParentSelector) {
-    for (let t = 0; t < ret.length; t++) {
-      const rett = ret[t];
-      if (rett && rett.isParentSelector) {
-        const tmp = this._trace(rett.expr, val2, rett.path, parent2, parentPropName, callback, hasArrExpr);
-        if (Array.isArray(tmp)) {
-          ret[t] = tmp[0];
-          const tl = tmp.length;
-          for (let tt = 1; tt < tl; tt++) {
-            t++;
-            ret.splice(t, 0, tmp[tt]);
-          }
-        } else {
-          ret[t] = tmp;
-        }
-      }
-    }
-  }
-  return ret;
-};
-JSONPath.prototype._walk = function(val2, f) {
-  if (Array.isArray(val2)) {
-    const n = val2.length;
-    for (let i = 0; i < n; i++) {
-      f(i);
-    }
-  } else if (val2 && typeof val2 === "object") {
-    Object.keys(val2).forEach((m) => {
-      f(m);
-    });
-  }
-};
-JSONPath.prototype._slice = function(loc, expr, val2, path2, parent2, parentPropName, callback) {
-  if (!Array.isArray(val2)) {
-    return void 0;
-  }
-  const len = val2.length, parts = loc.split(":"), step = parts[2] && Number.parseInt(parts[2]) || 1;
-  let start = parts[0] && Number.parseInt(parts[0]) || 0, end2 = parts[1] && Number.parseInt(parts[1]) || len;
-  start = start < 0 ? Math.max(0, start + len) : Math.min(len, start);
-  end2 = end2 < 0 ? Math.max(0, end2 + len) : Math.min(len, end2);
-  const ret = [];
-  for (let i = start; i < end2; i += step) {
-    const tmp = this._trace(unshift(i, expr), val2, path2, parent2, parentPropName, callback, true);
-    tmp.forEach((t) => {
-      ret.push(t);
-    });
-  }
-  return ret;
-};
-JSONPath.prototype._eval = function(code2, _v, _vname, path2, parent2, parentPropName) {
-  this.currSandbox._$_parentProperty = parentPropName;
-  this.currSandbox._$_parent = parent2;
-  this.currSandbox._$_property = _vname;
-  this.currSandbox._$_root = this.json;
-  this.currSandbox._$_v = _v;
-  const containsPath = code2.includes("@path");
-  if (containsPath) {
-    this.currSandbox._$_path = JSONPath.toPathString(path2.concat([_vname]));
-  }
-  const scriptCacheKey = this.currEval + "Script:" + code2;
-  if (!JSONPath.cache[scriptCacheKey]) {
-    let script = code2.replaceAll("@parentProperty", "_$_parentProperty").replaceAll("@parent", "_$_parent").replaceAll("@property", "_$_property").replaceAll("@root", "_$_root").replaceAll(/@([.\s)[])/gu, "_$_v$1");
-    if (containsPath) {
-      script = script.replaceAll("@path", "_$_path");
-    }
-    if (this.currEval === "safe" || this.currEval === true || this.currEval === void 0) {
-      JSONPath.cache[scriptCacheKey] = new this.safeVm.Script(script);
-    } else if (this.currEval === "native") {
-      JSONPath.cache[scriptCacheKey] = new this.vm.Script(script);
-    } else if (typeof this.currEval === "function" && this.currEval.prototype && Object.hasOwn(this.currEval.prototype, "runInNewContext")) {
-      const CurrEval = this.currEval;
-      JSONPath.cache[scriptCacheKey] = new CurrEval(script);
-    } else if (typeof this.currEval === "function") {
-      JSONPath.cache[scriptCacheKey] = {
-        runInNewContext: (context) => this.currEval(script, context)
-      };
-    } else {
-      throw new TypeError(`Unknown "eval" property "${this.currEval}"`);
-    }
-  }
-  try {
-    return JSONPath.cache[scriptCacheKey].runInNewContext(this.currSandbox);
-  } catch (e) {
-    if (this.ignoreEvalErrors) {
-      return false;
-    }
-    throw new Error("jsonPath: " + e.message + ": " + code2);
-  }
-};
-JSONPath.cache = {};
-JSONPath.toPathString = function(pathArr) {
-  const x = pathArr, n = x.length;
-  let p = "$";
-  for (let i = 1; i < n; i++) {
-    if (!/^(~|\^|@.*?\(\))$/u.test(x[i])) {
-      p += /^[0-9*]+$/u.test(x[i]) ? "[" + x[i] + "]" : "['" + x[i] + "']";
-    }
-  }
-  return p;
-};
-JSONPath.toPointer = function(pointer) {
-  const x = pointer, n = x.length;
-  let p = "";
-  for (let i = 1; i < n; i++) {
-    if (!/^(~|\^|@.*?\(\))$/u.test(x[i])) {
-      p += "/" + x[i].toString().replaceAll("~", "~0").replaceAll("/", "~1");
-    }
-  }
-  return p;
-};
-JSONPath.toPathArray = function(expr) {
-  const {
-    cache: cache2
-  } = JSONPath;
-  if (cache2[expr]) {
-    return cache2[expr].concat();
-  }
-  const subx = [];
-  const normalized = expr.replaceAll(/@(?:null|boolean|number|string|integer|undefined|nonFinite|scalar|array|object|function|other)\(\)/gu, ";$&;").replaceAll(/[['](\??\(.*?\))[\]'](?!.\])/gu, function($0, $1) {
-    return "[#" + (subx.push($1) - 1) + "]";
-  }).replaceAll(/\[['"]([^'\]]*)['"]\]/gu, function($0, prop2) {
-    return "['" + prop2.replaceAll(".", "%@%").replaceAll("~", "%%@@%%") + "']";
-  }).replaceAll("~", ";~;").replaceAll(/['"]?\.['"]?(?![^[]*\])|\[['"]?/gu, ";").replaceAll("%@%", ".").replaceAll("%%@@%%", "~").replaceAll(/(?:;)?(\^+)(?:;)?/gu, function($0, ups) {
-    return ";" + ups.split("").join(";") + ";";
-  }).replaceAll(/;;;|;;/gu, ";..;").replaceAll(/;$|'?\]|'$/gu, "");
-  const exprList = normalized.split(";").map(function(exp) {
-    const match = exp.match(/#(\d+)/u);
-    return !match || !match[1] ? exp : subx[match[1]];
-  });
-  cache2[expr] = exprList;
-  return cache2[expr].concat();
-};
-JSONPath.prototype.safeVm = {
-  Script: SafeScript
-};
-JSONPath.prototype.vm = vm__default;
 class JsonPathParser {
   /**
    * 从 JSON 中解析出文本
@@ -66193,7 +67066,7 @@ class RuleEngine {
     }
     if (options.array) {
       const list = cssParser.parseList(content, rule);
-      return list.map((el) => el.text()).join("\n");
+      return list.map((el) => el.text?.() || "").get().join("\n");
     }
     return options.first ? cssParser.parseFirstText(content, rule) : cssParser.parseText(content, rule);
   }
@@ -66272,12 +67145,21 @@ class RuleEngine {
       case "xpath":
         listItems = xPathParser.parseList(content, ruleStr);
         break;
+      case "jsonpath":
+        const jsonPathResult = jsonPathParser.parseList(content, ruleStr);
+        if (jsonPathResult.length === 1 && Array.isArray(jsonPathResult[0])) {
+          listItems = jsonPathResult[0];
+        } else {
+          listItems = jsonPathResult;
+        }
+        break;
       default:
         listItems = jsonPathParser.parseList(content, ruleStr);
         break;
     }
     for (const item of listItems) {
       let itemContent;
+      let itemData;
       if (listType === "css") {
         const $2 = load("<root></root>");
         $2("root").append(item);
@@ -66285,12 +67167,38 @@ class RuleEngine {
       } else if (listType === "xpath") {
         const serializer2 = new domParserExports.XMLSerializer();
         itemContent = serializer2.serializeToString(item);
+      } else if (listType === "jsonpath" && typeof item === "object" && item !== null) {
+        itemContent = "";
+        itemData = item;
       } else {
         itemContent = String(item);
       }
       const parsedItem = {};
       for (const [key, rule] of Object.entries(itemRules)) {
-        const result = this.parseRule(itemContent, rule);
+        let result;
+        if (itemData && typeof rule === "string") {
+          if (rule.startsWith("$")) {
+            const textResult = jsonPathParser.parseFirstText(itemData, rule);
+            result = { success: !!textResult, data: textResult };
+          } else if (rule.includes("{{")) {
+            let resolved = rule;
+            const varMatches = rule.match(/\{\{([^}]+)\}\}/g);
+            if (varMatches) {
+              for (const match of varMatches) {
+                const varPath = match.slice(2, -2).trim();
+                const varValue = jsonPathParser.parseFirstText(itemData, varPath);
+                if (varValue) {
+                  resolved = resolved.replace(match, varValue);
+                }
+              }
+            }
+            result = { success: !!resolved, data: resolved };
+          } else {
+            result = { success: true, data: rule };
+          }
+        } else {
+          result = this.parseRule(itemContent, rule);
+        }
         parsedItem[key] = result.success ? result.data : "";
       }
       items2.push(parsedItem);
@@ -70506,12 +71414,12 @@ function requireForm_data() {
   var CombinedStream = requireCombined_stream();
   var util2 = require$$1$7;
   var path2 = path__default;
-  var http = require$$3$4;
-  var https$1 = https;
+  var http3 = http__default;
+  var https2 = https__default;
   var parseUrl = require$$0$b.parse;
   var fs2 = fs__default;
   var Stream = stream.Stream;
-  var crypto2 = crypto__default;
+  var crypto2 = require$$8$1;
   var mime = requireMimeTypes();
   var asynckit2 = requireAsynckit();
   var setToStringTag = /* @__PURE__ */ requireEsSetTostringtag();
@@ -70776,9 +71684,9 @@ function requireForm_data() {
     }
     options.headers = this.getHeaders(params.headers);
     if (options.protocol === "https:") {
-      request2 = https$1.request(options);
+      request2 = https2.request(options);
     } else {
-      request2 = http.request(options);
+      request2 = http3.request(options);
     }
     this.getLength((function(err, length) {
       if (err && err !== "Unknown stream") {
@@ -71068,7 +71976,7 @@ const generateString = (size = 16, alphabet = ALPHABET.ALPHA_DIGIT) => {
   let str = "";
   const { length } = alphabet;
   const randomValues = new Uint32Array(size);
-  crypto__default.randomFillSync(randomValues);
+  require$$8$1.randomFillSync(randomValues);
   for (let i = 0; i < size; i++) {
     str += alphabet[randomValues[i] % length];
   }
@@ -72462,8 +73370,8 @@ function requireFollowRedirects() {
   hasRequiredFollowRedirects = 1;
   var url = require$$0$b;
   var URL2 = url.URL;
-  var http = require$$3$4;
-  var https$1 = https;
+  var http3 = http__default;
+  var https2 = https__default;
   var Writable = stream.Writable;
   var assert = require$$4$3;
   var debug = requireDebug();
@@ -72948,7 +73856,7 @@ function requireFollowRedirects() {
   function isURL(value) {
     return URL2 && value instanceof URL2;
   }
-  followRedirects$1.exports = wrap2({ http, https: https$1 });
+  followRedirects$1.exports = wrap2({ http: http3, https: https2 });
   followRedirects$1.exports.wrap = wrap2;
   return followRedirects$1.exports;
 }
@@ -73808,7 +74716,7 @@ const httpAdapter = isHttpAdapterSupported && function httpAdapter2(config) {
       if (config.transport) {
         transport = config.transport;
       } else if (config.maxRedirects === 0) {
-        transport = isHttpsRequest ? https : require$$3$4;
+        transport = isHttpsRequest ? https__default : http__default;
       } else {
         if (config.maxRedirects) {
           options.maxRedirects = config.maxRedirects;
@@ -75190,7 +76098,7 @@ class HttpClient {
       headers: mergedConfig.headers,
       withCredentials: mergedConfig.withCredentials,
       // 忽略 SSL 证书错误
-      httpsAgent: new https.Agent({
+      httpsAgent: new https__default.Agent({
         rejectUnauthorized: false
       }),
       transformRequest: [
@@ -75311,713 +76219,239 @@ class HttpClient {
   }
 }
 const httpClient = new HttpClient();
-class LegadoApiAdapter {
-  constructor(baseUrl = "") {
-    this.context = /* @__PURE__ */ new Map();
-    this.baseUrl = "";
-    this.currentContent = "";
-    this.baseUrl = baseUrl;
-  }
-  setBaseUrl(url) {
-    this.baseUrl = url;
-  }
-  setContent(content) {
-    this.currentContent = content;
-  }
-  getContent() {
-    return this.currentContent;
-  }
-  put(key, value) {
-    this.context.set(key, value);
-    return value;
-  }
-  get(key) {
-    return this.context.get(key);
-  }
-  clear() {
-    this.context.clear();
-    this.currentContent = "";
-  }
-  md5Encode(str) {
-    return crypto.createHash("md5").update(str, "utf8").digest("hex");
-  }
-  md5Encode16(str) {
-    return crypto.createHash("md5").update(str, "utf8").digest("hex").substring(0, 16);
-  }
-  base64Encode(str) {
-    return Buffer.from(str, "utf-8").toString("base64");
-  }
-  base64Decode(str) {
-    return Buffer.from(str, "base64").toString("utf-8");
-  }
-  base64DecodeToByteArray(str) {
-    return Buffer.from(str, "base64");
-  }
-  timeFormat(timestamp) {
-    const date2 = new Date(timestamp);
-    const year = date2.getFullYear();
-    const month = String(date2.getMonth() + 1).padStart(2, "0");
-    const day = String(date2.getDate()).padStart(2, "0");
-    const hour = String(date2.getHours()).padStart(2, "0");
-    const minute = String(date2.getMinutes()).padStart(2, "0");
-    const second = String(date2.getSeconds()).padStart(2, "0");
-    return `${year}/${month}/${day} ${hour}:${minute}:${second}`;
-  }
-  getWebViewUA() {
-    return "Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
-  }
-  async ajax(url) {
-    try {
-      const response2 = await httpClient.get(url, {
-        responseType: "text",
-        timeout: 1e4
-      });
-      return String(response2.data);
-    } catch (e) {
-      console.error("[JS ajax error]", e.message);
-      return "";
-    }
-  }
-  async post(url, body2, headers2) {
-    try {
-      const response2 = await httpClient.post(url, body2, {
-        headers: headers2 || {},
-        responseType: "text",
-        timeout: 1e4
-      });
-      return String(response2.data);
-    } catch (e) {
-      console.error("[JS post error]", e.message);
-      return "";
-    }
-  }
-}
-class JsRuleExecutor {
-  constructor(timeout = 1e4) {
-    this.timeout = timeout;
-  }
-  async execute(script, context) {
-    try {
-      let md5Encode = function(str) {
-        return crypto.createHash("md5").update(str, "utf8").digest("hex");
-      };
-      const base64Encode = (str) => Buffer.from(str, "utf-8").toString("base64");
-      const base64Decode = (str) => Buffer.from(str, "base64").toString("utf-8");
-      const hexEncode = (str) => Buffer.from(str, "utf-8").toString("hex");
-      const hexDecode = (hex) => Buffer.from(hex, "hex").toString("utf-8");
-      const cookie = {
-        removeCookie: (url) => {
-          console.log("[JS] cookie.removeCookie:", url);
-        }
-      };
-      const source = context.source || {};
-      if (!source.getKey && source.bookSourceUrl) {
-        source.getKey = () => source.bookSourceUrl;
-      }
-      if (!source.get && source.bookSourceUrl) {
-        source.get = () => source.bookSourceUrl;
-      }
-      if (!source.key && source.bookSourceUrl) {
-        source.key = source.bookSourceUrl;
-      }
-      const sandbox = {
-        ...context,
-        console: {
-          log: (...args) => console.log("[JS]", ...args),
-          error: (...args) => console.error("[JS]", ...args),
-          warn: (...args) => console.warn("[JS]", ...args)
-        },
-        // 常用内置函数
-        encodeURIComponent,
-        decodeURIComponent,
-        Math,
-        Date,
-        JSON,
-        parseInt,
-        parseFloat,
-        String,
-        Number,
-        Array,
-        Object,
-        RegExp,
-        // 加密编码函数
-        md5Encode,
-        base64Encode,
-        base64Decode,
-        hexEncode,
-        hexDecode,
-        // cookie 对象
-        cookie,
-        // source 对象
-        source,
-        // java 对象（包装编码函数）
-        java: new Proxy({}, {
-          get: (target, prop2) => {
-            if (typeof prop2 !== "string") {
-              return void 0;
-            }
-            const methods = {
-              md5Encode,
-              base64Encode,
-              base64Decode,
-              hexEncode,
-              hexDecode,
-              put: (key, value) => {
-                context.java.put(key, value);
-                return value;
-              },
-              get: (key) => context.java.get(key)
-            };
-            if (prop2 in methods) {
-              return methods[prop2];
-            }
-            return (...args) => {
-              if (typeof context.java[prop2] === "function") {
-                return context.java[prop2](...args);
-              }
-              return context.java[prop2];
-            };
-          }
-        })
-      };
-      const vmContext = vm.createContext(sandbox);
-      const scriptObj = new vm.Script(script);
-      const result = scriptObj.runInContext(vmContext, {
-        timeout: this.timeout
-      });
-      let execution = result;
-      if (execution instanceof Promise) {
-        execution = await execution;
-      }
-      return {
-        success: true,
-        data: execution
-      };
-    } catch (e) {
-      console.error("JS execution error:", e.message, e.stack);
-      return {
-        success: false,
-        data: null,
-        error: e.message
-      };
-    }
-  }
-  async executeSearchUrl(searchUrl, keyword2, page = 1, baseUrl, source) {
-    const context = {
-      key: keyword2,
-      page,
-      baseUrl,
-      result: "",
-      url: "",
-      java: new LegadoApiAdapter(baseUrl),
-      source
-    };
-    const script = JsRuleExecutor.extractJsCode(searchUrl);
-    const result = await this.execute(script, context);
-    if (!result.success) {
-      throw new Error(`JS searchUrl execution failed: ${result.error}`);
-    }
-    let url = "";
-    let options = {};
-    const data2 = result.data;
-    if (typeof data2 === "string") {
-      if (data2.includes(",")) {
-        const parts = data2.split(",");
-        url = parts[0];
-        try {
-          options = JSON.parse(parts.slice(1).join(","));
-        } catch {
-        }
-      } else {
-        url = data2;
-      }
-    } else if (data2 !== void 0 && data2 !== null) {
-      if (data2.url && typeof data2.url === "string") {
-        url = data2.url;
-      } else if (typeof data2 === "object" && data2.url) {
-        url = data2.url;
-      } else {
-        url = String(data2);
-      }
-      options = data2.options || {};
-    }
-    return { url, options };
-  }
-  static isJsRule(rule) {
-    return rule.startsWith("@js:") || rule.startsWith("<js>") || rule.startsWith("js:");
-  }
-  static extractJsCode(rule) {
-    if (rule.startsWith("@js:")) {
-      return rule.substring(4);
-    }
-    if (rule.startsWith("<js>")) {
-      return rule.substring(5).replace("</js>", "");
-    }
-    if (rule.startsWith("js:")) {
-      return rule.substring(3);
-    }
-    return rule;
-  }
-  async executeFieldRule(rule, itemContent, context) {
-    const fullContext = {
-      key: context.key || "",
-      page: context.page || 1,
-      baseUrl: context.baseUrl || "",
-      result: itemContent,
-      url: "",
-      java: new LegadoApiAdapter(context.baseUrl || ""),
-      book: context.book || {},
-      source: context.source
-    };
-    const script = JsRuleExecutor.extractJsCode(rule);
-    const result = await this.execute(script, fullContext);
-    if (!result.success) {
-      console.warn(`JS field rule execution failed: ${result.error}`);
-      return "";
-    }
-    return String(result.data || "");
-  }
-}
-const LOG_FILE = path.join(process.cwd(), "search_debug.log");
-function logToFile(msg) {
-  try {
-    const time = (/* @__PURE__ */ new Date()).toISOString();
-    fs.appendFileSync(LOG_FILE, `[${time}] ${msg}
-`, { encoding: "utf8" });
-  } catch {
-  }
-}
-fs.writeFileSync(LOG_FILE, "--- Search Service Debug Log ---\n", { encoding: "utf8" });
-try {
-  if (process.platform === "win32") {
-    require("child_process").execSync("chcp 65001", { stdio: "ignore" });
-  }
-} catch {
-}
-function getRuleString(rule) {
-  if (typeof rule === "string") {
-    return rule;
-  }
-  if (typeof rule === "object" && rule.rule) {
-    return rule.rule;
-  }
-  return String(rule || "");
-}
-class SearchService {
-  constructor() {
-    try {
-      fs.writeFileSync(LOG_FILE, "--- Search Service Debug Log ---\n");
-    } catch {
-    }
-  }
+class SourceTestService {
   /**
-   * 搜索书籍
-   * @param keyword 关键词
-   * @param sources 书源列表
-   * @returns 搜索结果列表
+   * 测试书源有效性
+   * 
+   * 测试流程:
+   * 1. 测试搜索功能 (使用 "修真" 作为关键词)
+   * 2. 测试目录获取 (使用搜索结果的第一本书)
+   * 3. 测试正文获取 (使用第一章)
+   * 
+   * @param source 要测试的书源
+   * @returns 测试结果
    */
-  async search(keyword2, sources) {
-    const results = [];
-    const validSources = sources.filter((s) => s.enabled && s.ruleSearch);
-    logToFile(`Start searching: keyword="${keyword2}", validSources=${validSources.length}`);
-    const CONCURRENCY = 5;
-    const BATCH_TIMEOUT = 2e4;
-    for (let i = 0; i < validSources.length; i += CONCURRENCY) {
-      const batch = validSources.slice(i, i + CONCURRENCY);
-      logToFile(`Processing batch ${Math.floor(i / CONCURRENCY) + 1} (${batch.length} sources)`);
-      const tasks = batch.map((source) => this.searchOne(keyword2, source));
-      try {
-        const batchPromise = Promise.allSettled(tasks);
-        const timeoutPromise = new Promise((resolve2) => {
-          setTimeout(() => {
-            logToFile(`Batch ${Math.floor(i / CONCURRENCY) + 1} timed out`);
-            resolve2([]);
-          }, BATCH_TIMEOUT);
-        });
-        const taskResults = await Promise.race([batchPromise, timeoutPromise]);
-        taskResults.forEach((res) => {
-          if (res.status === "fulfilled") {
-            results.push(...res.value);
-          }
-        });
-      } catch (e) {
-        logToFile(`Batch error: ${e.message}`);
-      }
-    }
-    logToFile(`Search completed: total results=${results.length}`);
-    return results;
-  }
-  /**
-   * 搜索书籍 (流式返回结果)
-   * @param keyword 关键词
-   * @param sources 书源列表
-   * @param onProgress 每个书源搜索完成时的回调
-   * @returns 搜索结果列表
-   */
-  async searchWithProgress(keyword2, sources, onProgress) {
-    const allResults = [];
-    const validSources = sources.filter((s) => s.enabled && s.ruleSearch);
-    console.log(`[SEARCH-SERVICE] Start streaming search: keyword="${keyword2}", validSources=${validSources.length}`);
-    logToFile(`Start streaming search: keyword="${keyword2}", validSources=${validSources.length}`);
-    if (validSources.length === 0) {
-      console.log("[SEARCH-SERVICE] No valid sources found!");
-      logToFile("No valid sources found (need enabled source with ruleSearch)");
-      onProgress([]);
-      return [];
-    }
-    const MAX_SOURCES = 30;
-    const sourcesToProcess = validSources.slice(0, MAX_SOURCES);
-    const remainingCount = validSources.length - MAX_SOURCES;
-    console.log(`[SEARCH-SERVICE] Processing ${sourcesToProcess.length} sources${remainingCount > 0 ? ` (${remainingCount} more skipped)` : ""}`);
-    logToFile(`Processing ${sourcesToProcess.length} sources (total: ${validSources.length})`);
-    const GLOBAL_TIMEOUT = 45e3;
+  async testSource(source) {
     const startTime = Date.now();
-    const isTimeout = () => Date.now() - startTime > GLOBAL_TIMEOUT;
-    const CONCURRENCY = 5;
-    for (let i = 0; i < sourcesToProcess.length && !isTimeout(); i += CONCURRENCY) {
-      const batch = sourcesToProcess.slice(i, i + CONCURRENCY);
-      const batchNum = Math.floor(i / CONCURRENCY) + 1;
-      const totalBatches = Math.ceil(sourcesToProcess.length / CONCURRENCY);
-      console.log(`[SEARCH-SERVICE] Batch ${batchNum}/${totalBatches}: ${batch.map((s) => s.bookSourceName).join(", ")}`);
-      logToFile(`Processing batch ${batchNum}/${totalBatches}`);
-      const batchPromises = batch.map(async (source) => {
-        if (isTimeout()) {
-          console.log(`[SEARCH-SERVICE] Timeout, skipping ${source.bookSourceName}`);
-          return [];
-        }
-        try {
-          const results = await Promise.race([
-            this.searchOne(keyword2, source),
-            new Promise((resolve2) => setTimeout(resolve2, 6e3)).then(() => {
-              console.log(`[SEARCH-SERVICE] Source timeout: ${source.bookSourceName}`);
-              return [];
-            })
-          ]);
-          onProgress(results);
-          console.log(`[SEARCH-SERVICE] ${source.bookSourceName}: ${results.length} results (${Date.now() - startTime}ms)`);
-          if (results.length > 0) {
-            allResults.push(...results);
-          }
-          return results;
-        } catch (e) {
-          console.error(`[SEARCH-SERVICE] Source error ${source.bookSourceName}:`, e.message);
-          logToFile(`[${source.bookSourceName}] Error: ${e.message}`);
-          onProgress([]);
-          return [];
-        }
-      });
-      await Promise.race([
-        Promise.all(batchPromises),
-        new Promise((resolve2) => setTimeout(resolve2, 1e4)).then(() => "timeout")
-      ]);
-      console.log(`[SEARCH-SERVICE] Batch ${batchNum}/${totalBatches} completed`);
-    }
-    const elapsed = Date.now() - startTime;
-    console.log(`[SEARCH-SERVICE] Search completed: ${allResults.length} results in ${elapsed}ms`);
-    logToFile(`Streaming search completed: total results=${allResults.length}, time=${elapsed}ms`);
-    onProgress([]);
-    return allResults;
-  }
-  /**
-    * 搜索单个书源
-    */
-  async searchOne(keyword2, source) {
-    const sourceName = source.bookSourceName || "Unknown";
-    const startTime = Date.now();
+    const result = {
+      success: false,
+      sourceId: source.bookSourceUrl,
+      sourceName: source.bookSourceName,
+      tests: {
+        search: { passed: false, duration: 0 },
+        toc: { passed: false, duration: 0 },
+        content: { passed: false, duration: 0 }
+      },
+      duration: 0
+    };
     try {
-      const searchRule = source.ruleSearch;
-      const rawSearchUrl = source.searchUrl || searchRule.searchUrl;
-      if (!rawSearchUrl) {
-        console.log(`[${sourceName}] No searchUrl found`);
-        logToFile(`[${sourceName}] No searchUrl found`);
-        return [];
+      console.log(`[SourceTest] Testing source: ${source.bookSourceName}`);
+      const searchResult = await this.testSearch(source);
+      result.tests.search = searchResult;
+      if (!searchResult.passed) {
+        result.error = `搜索失败: ${searchResult.error}`;
+        result.duration = Date.now() - startTime;
+        return result;
       }
-      console.log(`[${sourceName}] Raw searchUrl: ${rawSearchUrl.substring(0, 100)}...`);
-      logToFile(`[${sourceName}] Raw searchUrl: ${rawSearchUrl}`);
-      let url = rawSearchUrl;
-      let method = "GET";
-      let body2 = null;
-      let headers2 = {};
-      if (JsRuleExecutor.isJsRule(rawSearchUrl)) {
-        console.log(`[${sourceName}] Using JS rule for searchUrl`);
-        logToFile(`[${sourceName}] Using JS rule for searchUrl`);
-        const jsExecutor = new JsRuleExecutor();
-        try {
-          const result = await jsExecutor.executeSearchUrl(
-            rawSearchUrl,
-            keyword2,
-            1,
-            source.bookSourceUrl,
-            source
-          );
-          url = result.url;
-          if (result.options) {
-            if (result.options.method) method = result.options.method.toUpperCase();
-            if (result.options.body) body2 = result.options.body;
-            if (result.options.headers) headers2 = result.options.headers;
-          }
-          console.log(`[${sourceName}] JS searchUrl executed: ${url}`);
-          logToFile(`[${sourceName}] JS searchUrl executed: ${url}`);
-        } catch (e) {
-          console.log(`[${sourceName}] JS searchUrl execution failed: ${e.message}`);
-          logToFile(`[${sourceName}] JS searchUrl execution failed: ${e.message}`);
-          return [];
-        }
-      } else {
-        url = url.replace(/\{\{[^}]*\.removeCookie[^}]*\}\}/g, "");
-        url = url.replace(/\{\{[^}]*cookie[^}]*\}\}/gi, "");
-        url = url.trim();
-        let optionsPart = "";
-        const urlSplit = url.split(",");
-        if (urlSplit.length > 1 && urlSplit[1].trim().startsWith("{")) {
-          url = urlSplit[0];
-          optionsPart = urlSplit.slice(1).join(",");
-          try {
-            const options = JSON.parse(optionsPart);
-            if (options.method) method = options.method.toUpperCase();
-            if (options.body) body2 = options.body;
-            if (options.headers) headers2 = options.headers;
-            console.log(`[${sourceName}] Parsed Legado format: method=${method}, hasBody=${!!body2}`);
-          } catch (e) {
-            console.log(`[${sourceName}] Failed to parse URL options: ${e}`);
-            logToFile(`[${sourceName}] Failed to parse URL options: ${e}`);
-          }
-        }
-        const encodedKey = encodeURIComponent(keyword2);
-        const originalUrl = url;
-        url = url.replace(/{{key}}/g, encodedKey).replace(/%key%/g, encodedKey);
-        url = url.replace(/{{page}}/g, "1").replace(/%page%/g, "1");
-        if (body2 && typeof body2 === "string") {
-          const originalBody = body2;
-          body2 = body2.replace(/{{key}}/g, encodedKey).replace(/%key%/g, encodedKey).replace(/{{page}}/g, "1").replace(/%page%/g, "1");
-          console.log(`[${sourceName}] Body replaced: ${originalBody.substring(0, 50)}... -> ${body2.substring(0, 50)}...`);
-        }
-        console.log(`[${sourceName}] Final URL: ${url}`);
-        console.log(`[${sourceName}] Method: ${method}, Body: ${body2 ? body2.substring(0, 50) + "..." : "none"}`);
+      const tocResult = await this.testToc(source, searchResult.data.bookUrl);
+      result.tests.toc = tocResult;
+      if (!tocResult.passed) {
+        result.error = `目录获取失败: ${tocResult.error}`;
+        result.duration = Date.now() - startTime;
+        return result;
       }
-      if (!url.startsWith("http")) {
-        let base = source.baseUrl?.replace(/\/$/, "");
-        if (!base && source.bookSourceUrl) {
-          try {
-            const urlObj = new URL(source.bookSourceUrl);
-            base = urlObj.origin;
-            console.log(`[${sourceName}] Auto-extracted baseUrl: ${base}`);
-            logToFile(`[${sourceName}] Auto-extracted baseUrl from bookSourceUrl: ${base}`);
-          } catch (e) {
-            console.log(`[${sourceName}] Failed to extract baseUrl from bookSourceUrl: ${source.bookSourceUrl}`);
-          }
-        }
-        if (base) {
-          const path2 = url.replace(/^\//, "");
-          url = `${base}/${path2}`;
-        } else {
-          console.log(`[${sourceName}] Invalid relative URL (no baseUrl): ${url}`);
-          logToFile(`[${sourceName}] Invalid relative URL (no baseUrl): ${url}`);
-          return [];
-        }
+      const contentResult = await this.testContent(source, tocResult.data.chapterUrl);
+      result.tests.content = contentResult;
+      if (!contentResult.passed) {
+        result.error = `正文获取失败: ${contentResult.error}`;
+        result.duration = Date.now() - startTime;
+        return result;
       }
-      console.log(`[${sourceName}] Final request: ${method} ${url}`);
-      if (body2) {
-        console.log(`[${sourceName}] Body: ${body2}`);
-      }
-      logToFile(`[${sourceName}] Request: ${method} ${url}${body2 ? ", body: " + body2 : ""}`);
-      const SOURCE_TIMEOUT = 8e3;
-      let response2;
-      try {
-        const requestPromise = method === "POST" ? httpClient.post(url, body2, {
-          headers: headers2,
-          responseType: "arraybuffer",
-          timeout: SOURCE_TIMEOUT
-        }) : httpClient.get(url, {
-          headers: headers2,
-          responseType: "arraybuffer",
-          timeout: SOURCE_TIMEOUT
-        });
-        response2 = await requestPromise;
-      } catch (e) {
-        const errorMsg = e.message || e.code || "Network error";
-        logToFile(`[${sourceName}] HTTP request failed: ${errorMsg}`);
-        return [];
-      }
-      const content = await this.decodeResponse(response2);
-      logToFile(`[${sourceName}] Response length: ${content.length}`);
-      const listRuleRaw = searchRule.bookList;
-      if (!listRuleRaw) {
-        logToFile(`[${sourceName}] Missing bookList rule`);
-        return [];
-      }
-      const listRule = getRuleString(listRuleRaw);
-      let items2 = [];
-      if (JsRuleExecutor.isJsRule(listRule)) {
-        logToFile(`[${sourceName}] Using JS rule for bookList`);
-        const jsExecutor = new JsRuleExecutor();
-        try {
-          const script = JsRuleExecutor.extractJsCode(listRule);
-          const jsResult = await jsExecutor.execute(script, {
-            key: keyword2,
-            page: 1,
-            baseUrl: source.bookSourceUrl,
-            result: content,
-            url: "",
-            java: new LegadoApiAdapter(source.bookSourceUrl),
-            source
-          });
-          if (jsResult.success && jsResult.data) {
-            if (Array.isArray(jsResult.data)) {
-              items2 = jsResult.data;
-            } else if (typeof jsResult.data === "string") {
-              try {
-                items2 = JSON.parse(jsResult.data);
-              } catch {
-                items2 = [];
-              }
-            } else {
-              items2 = [];
-            }
-          }
-          logToFile(`[${sourceName}] JS bookList parsed ${items2.length} items`);
-        } catch (e) {
-          logToFile(`[${sourceName}] JS bookList execution failed: ${e.message}`);
-          items2 = [];
-        }
-      } else {
-        const itemRules = {};
-        const itemFields = [
-          "name",
-          "author",
-          "bookUrl",
-          "coverUrl",
-          "intro",
-          "kind",
-          "lastChapter",
-          "wordCount"
-        ];
-        itemFields.forEach((field) => {
-          const rule = searchRule[field];
-          if (rule) {
-            itemRules[field] = rule;
-          }
-        });
-        items2 = ruleEngine.parseList(content, listRule, itemRules);
-        logToFile(`[${sourceName}] Parsed ${items2.length} items`);
-      }
-      if (items2.length > 0) {
-        logToFile(`[${sourceName}] First item: ${JSON.stringify(items2[0]).substring(0, 200)}`);
-      }
-      const formatted = items2.map((item) => {
-        if (!item.name || !item.bookUrl) return null;
-        const name2 = String(item.name).trim();
-        const bookUrl = String(item.bookUrl).trim();
-        if (!name2 || !bookUrl) return null;
-        if (!/[\u4e00-\u9fa5]/.test(name2)) {
-          console.log(`[${sourceName}] Filtered non-Chinese book: ${name2}`);
-          return null;
-        }
-        const resolvedBookUrl = ruleEngine.resolveUrl(source.bookSourceUrl, bookUrl);
-        if (items2.indexOf(item) === 0) {
-          logToFile(`[${sourceName}] URL解析示例: "${bookUrl}" => "${resolvedBookUrl}"`);
-        }
-        if (!resolvedBookUrl || resolvedBookUrl === source.bookSourceUrl || resolvedBookUrl === source.bookSourceUrl + "/" || resolvedBookUrl.endsWith("//")) {
-          logToFile(`[${sourceName}] 过滤无效 bookUrl: ${name2} - ${resolvedBookUrl}`);
-          return null;
-        }
+      result.success = true;
+      result.duration = Date.now() - startTime;
+      console.log(`[SourceTest] Source ${source.bookSourceName} passed all tests in ${result.duration}ms`);
+      return result;
+    } catch (e) {
+      result.error = e.message || String(e);
+      result.duration = Date.now() - startTime;
+      console.error(`[SourceTest] Source ${source.bookSourceName} test failed:`, e);
+      return result;
+    }
+  }
+  /**
+   * 测试搜索功能
+   */
+  async testSearch(source) {
+    const startTime = Date.now();
+    const testKeyword = "修真";
+    try {
+      console.log(`[SourceTest] Testing search with keyword: ${testKeyword}`);
+      if (!source.ruleSearch) {
         return {
-          name: name2,
-          author: item.author ? String(item.author).trim() : "Unknown",
-          bookUrl: resolvedBookUrl,
-          coverUrl: item.coverUrl ? ruleEngine.resolveUrl(source.bookSourceUrl, item.coverUrl) : void 0,
-          intro: item.intro ? String(item.intro).trim() : void 0,
-          kind: item.kind ? String(item.kind).trim() : void 0,
-          lastChapter: item.lastChapter ? String(item.lastChapter).trim() : void 0,
-          wordCount: item.wordCount ? String(item.wordCount).trim() : void 0,
-          sourceId: source.bookSourceUrl,
-          sourceName: source.bookSourceName
+          passed: false,
+          error: "缺少搜索规则",
+          duration: Date.now() - startTime
         };
-      }).filter((item) => item !== null);
+      }
+      const results = await searchService.searchOne(testKeyword, source);
       const duration = Date.now() - startTime;
-      logToFile(`[${sourceName}] Completed: ${formatted.length} valid items in ${duration}ms`);
-      return formatted;
+      if (results.length === 0) {
+        return {
+          passed: false,
+          error: "搜索无结果",
+          duration
+        };
+      }
+      const firstBook = results[0];
+      if (!firstBook.bookUrl) {
+        return {
+          passed: false,
+          error: "搜索结果缺少书籍URL",
+          duration
+        };
+      }
+      console.log(`[SourceTest] Search passed: found ${results.length} results, using: ${firstBook.name}`);
+      return {
+        passed: true,
+        data: {
+          bookUrl: firstBook.bookUrl,
+          bookName: firstBook.name
+        },
+        duration
+      };
     } catch (e) {
-      const duration = Date.now() - startTime;
-      const errorMsg = e.message || "Unknown error";
-      logToFile(`[${sourceName}] Search failed after ${duration}ms: ${errorMsg}`);
-      return [];
+      return {
+        passed: false,
+        error: e.message || String(e),
+        duration: Date.now() - startTime
+      };
     }
   }
   /**
-   * 解码响应数据 (支持 GBK)
+   * 测试目录获取
    */
-  async decodeResponse(response2) {
-    const buffer = response2.data;
-    const headers2 = response2.headers;
-    let charset = "utf-8";
-    const contentType = headers2["content-type"] || headers2["Content-Type"];
-    if (contentType && typeof contentType === "string") {
-      const match = contentType.match(/charset=([\w-]+)/i);
-      if (match) {
-        charset = match[1];
-      }
-    }
-    if (charset.toLowerCase() === "utf-8" || !charset) {
-      try {
-        const textDecoder = new TextDecoder("utf-8");
-        const prefix = textDecoder.decode(new Uint8Array(buffer.slice(0, 1024)));
-        const metaMatch = prefix.match(/charset=["']?([\w-]+)/i);
-        if (metaMatch) {
-          const detected = metaMatch[1];
-          if (detected.toLowerCase() !== "utf-8") {
-            charset = detected;
-          }
-        }
-      } catch (e) {
-      }
-    }
+  async testToc(source, bookUrl) {
+    const startTime = Date.now();
     try {
-      const decoder = new TextDecoder(charset);
-      return decoder.decode(new Uint8Array(buffer));
+      console.log(`[SourceTest] Testing TOC for: ${bookUrl}`);
+      if (!source.ruleToc) {
+        return {
+          passed: false,
+          error: "缺少目录规则",
+          duration: Date.now() - startTime
+        };
+      }
+      const chapters = await tocService.fetchToc(bookUrl, source);
+      const duration = Date.now() - startTime;
+      if (chapters.length === 0) {
+        return {
+          passed: false,
+          error: "目录解析无结果",
+          duration
+        };
+      }
+      const firstChapter = chapters[0];
+      if (!firstChapter.url) {
+        return {
+          passed: false,
+          error: "章节缺少URL",
+          duration
+        };
+      }
+      console.log(`[SourceTest] TOC passed: found ${chapters.length} chapters, using: ${firstChapter.title}`);
+      return {
+        passed: true,
+        data: {
+          chapterUrl: firstChapter.url,
+          chapterName: firstChapter.title,
+          totalChapters: chapters.length
+        },
+        duration
+      };
     } catch (e) {
-      return new TextDecoder("utf-8").decode(new Uint8Array(buffer));
+      return {
+        passed: false,
+        error: e.message || String(e),
+        duration: Date.now() - startTime
+      };
     }
   }
-}
-const searchService = new SearchService();
-class TocService {
   /**
-   * 获取书籍目录
-   * @param bookUrl 书籍详情页 URL
-   * @param source 书源
-   * @returns 章节列表
+   * 测试正文获取
    */
-  async fetchToc(bookUrl, source) {
+  async testContent(source, chapterUrl) {
+    const startTime = Date.now();
     try {
-      console.log(`[TocService] Fetching TOC for ${bookUrl}`);
-      const response2 = await httpClient.get(bookUrl, {
+      console.log(`[SourceTest] Testing content for: ${chapterUrl}`);
+      if (!source.ruleContent || !source.ruleContent.content) {
+        return {
+          passed: false,
+          error: "缺少正文规则",
+          duration: Date.now() - startTime
+        };
+      }
+      const response2 = await httpClient.get(chapterUrl, {
         responseType: "arraybuffer",
         timeout: 1e4
       });
-      const content = this.decodeResponse(response2);
-      const tocRule = source.ruleToc;
-      if (!tocRule || !tocRule.chapterList) {
-        throw new Error("书源缺少目录规则");
-      }
-      const chapterItems = ruleEngine.parseList(
-        content,
-        tocRule.chapterList,
-        {
-          name: tocRule.chapterName,
-          url: tocRule.chapterUrl
+      const html2 = this.decodeResponse(response2);
+      const duration = Date.now() - startTime;
+      const contentRule = source.ruleContent.content;
+      let content = "";
+      if (typeof contentRule === "string") {
+        const result = ruleEngine.parseRule(html2, contentRule, { first: true });
+        if (result.success) {
+          content = result.data;
         }
-      );
-      console.log(`[TocService] Parsed ${chapterItems.length} chapters`);
-      const chapters = chapterItems.map((item, index2) => ({
-        title: item.name || `第 ${index2 + 1} 章`,
-        url: ruleEngine.resolveUrl(source.bookSourceUrl, item.url),
-        index: index2
-      }));
-      return chapters;
+      }
+      const replaceRegexes = source.ruleContent.replaceRegex;
+      if (replaceRegexes) {
+        const regexList = Array.isArray(replaceRegexes) ? replaceRegexes : [replaceRegexes];
+        for (const regexPattern of regexList) {
+          if (typeof regexPattern === "string") {
+            try {
+              const parts = regexPattern.split("##");
+              const pattern2 = parts[0];
+              const replacement = parts[1] || "";
+              const regex = new RegExp(pattern2, "g");
+              content = content.replace(regex, replacement);
+              console.log(`[SourceTest] Applied replaceRegex: ${pattern2}`);
+            } catch (e) {
+              console.warn(`[SourceTest] Invalid replaceRegex: ${regexPattern}`, e);
+            }
+          }
+        }
+      }
+      content = content.replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+      if (!content || content.trim().length === 0) {
+        return {
+          passed: false,
+          error: "正文为空",
+          duration
+        };
+      }
+      if (content.length < 50) {
+        return {
+          passed: false,
+          error: `正文过短 (${content.length} 字符)`,
+          duration
+        };
+      }
+      console.log(`[SourceTest] Content passed: ${content.length} characters`);
+      return {
+        passed: true,
+        data: {
+          contentLength: content.length,
+          preview: content.substring(0, 100)
+        },
+        duration
+      };
     } catch (e) {
-      console.error("[TocService] Failed to fetch TOC:", e);
-      throw new Error(`获取目录失败: ${e.message}`);
+      return {
+        passed: false,
+        error: e.message || String(e),
+        duration: Date.now() - startTime
+      };
     }
   }
   /**
@@ -76056,7 +76490,188 @@ class TocService {
     }
   }
 }
-const tocService = new TocService();
+const sourceTestService = new SourceTestService();
+const dogshuSource = {
+  // ==================== 基础信息 ====================
+  bookSourceUrl: "http://www.qiushu.info",
+  bookSourceName: "🎉 狗狗书籍",
+  bookSourceGroup: "🎉 精选",
+  bookSourceIcon: "🐕",
+  // ==================== 搜索配置 ====================
+  /**
+   * 搜索URL (Legado 格式)
+   * 使用 POST 请求，body 中传递 searchkey 参数
+   */
+  searchUrl: '/search.php,{\n  "method": "post",\n  "body": "searchkey={{key}}"\n}',
+  /**
+   * 搜索规则
+   */
+  ruleSearch: {
+    // 搜索URL
+    searchUrl: '/search.php,{\n  "method": "post",\n  "body": "searchkey={{key}}"\n}',
+    // 书籍列表选择器
+    // 结构: <ul class="read_list"><li><dl>...</dl></li></ul>
+    bookList: ".read_list@li",
+    // 书名规则
+    // 结构: <span class="t1"><a href="/t/123456/" class="c1">《书名》</a></span>
+    name: ".t1>a@text##《|》",
+    // 作者规则
+    // 结构: <span class="t2">作者：作者名</span>
+    author: ".t2@text##作者：",
+    // 简介规则
+    // 结构: <span class="t3">简介内容...</span>
+    intro: ".t3@text",
+    // 分类规则
+    kind: "",
+    // 最后一章规则
+    // 结构: <span class="t4"><div class="tl">最新章节 <a href="...">章节名</a></div></span>
+    lastChapter: ".tl>a@text",
+    // 字数规则
+    wordCount: "",
+    // 封面规则
+    coverUrl: "dt>div.pic>img@src",
+    // 书籍URL规则
+    // 结构: <a href="/t/123456/" class="c1">《书名》</a>
+    bookUrl: ".t1>a@href"
+  },
+  // ==================== 书籍详情页规则 ====================
+  ruleBookInfo: {
+    // 书名规则
+    // 使用 Open Graph meta 标签
+    name: 'meta[property="og:title"]@content##\\(.*?\\)|（.*?）|最新章节.*',
+    // 作者规则
+    author: 'meta[property="og:novel:author"]@content',
+    // 简介规则
+    intro: 'meta[property="og:description"]@content',
+    // 分类规则
+    kind: 'meta[property="og:novel:category"]@content',
+    // 字数规则
+    wordCount: "",
+    // 封面规则
+    coverUrl: 'meta[property="og:image"]@content',
+    // 目录URL规则
+    tocUrl: ""
+  },
+  // ==================== 目录规则 ====================
+  ruleToc: {
+    /**
+     * 章节列表选择器
+     *
+     * 问题分析:
+     *   - 原配置使用 ".book_con_list@li>a, #yulan@li@a"
+     *   - 但书籍详情页中这些选择器不存在
+     *   - 实际章节链接是直接以相对路径形式存在的
+     *
+     * 解决方案:
+     *   - 使用 "a[href$='.html']" 匹配所有以 .html 结尾的链接
+     *   - 这些链接的格式如: 59756906.html, 59611045.html 等
+     *   - 需要配合 resolveUrl 方法进行相对路径解析
+     */
+    chapterList: "a[href$='.html']",
+    /**
+     * 章节名称规则
+     * 直接提取链接文本
+     */
+    chapterName: "text",
+    /**
+     * 章节URL规则
+     * 提取 href 属性值
+     */
+    chapterUrl: "href",
+    /**
+     * 下一页URL规则
+     */
+    nextTocUrl: ""
+  },
+  // ==================== 正文规则 ====================
+  ruleContent: {
+    /**
+     * 正文内容选择器
+     * 结构: <div id="content">正文内容...</div>
+     * 内容包含多个文本节点，需要使用 textNodes
+     */
+    content: "#content@textNodes",
+    /**
+     * 下一页内容URL规则
+     */
+    nextContentUrl: "",
+    /**
+     * 净化规则（正则表达式数组）
+     */
+    replaceRegex: [
+      "&nbsp;## ",
+      // 清理 HTML 空格实体
+      "&lt;##<",
+      // 清理 HTML 小于号实体
+      "&gt;##>",
+      // 清理 HTML 大于号实体
+      "&amp;##&"
+      // 清理 HTML 和号实体
+    ]
+  },
+  // ==================== 探索规则（分类浏览） ====================
+  ruleExplore: {
+    // 书籍列表选择器（复用搜索规则）
+    bookList: ".read_list@li",
+    // 书名规则
+    name: ".t1>a@text##《|》",
+    // 作者规则
+    author: ".t2@text##作者：",
+    // 简介规则
+    intro: ".t3@text",
+    // 分类规则
+    kind: "",
+    // 最后一章规则
+    lastChapter: ".tl>a@text",
+    // 字数规则
+    wordCount: "",
+    // 封面规则
+    coverUrl: "dt>div.pic>img@src",
+    // 书籍URL规则
+    bookUrl: ".t1>a@href"
+  },
+  // ==================== 其他配置 ====================
+  /**
+   * 是否启用
+   */
+  enabled: true,
+  /**
+   * 是否为预置书源（不可删除）
+   */
+  isPreset: true,
+  /**
+   * 预置书源版本（用于更新检测）
+   */
+  presetVersion: 1,
+  /**
+   * 创建时间
+   */
+  createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+  /**
+   * 响应时间（毫秒）
+   */
+  respondTime: 5e3,
+  /**
+   * 权重（用于排序）
+   */
+  weight: 100,
+  /**
+   * 自定义排序顺序
+   */
+  customOrder: 1,
+  /**
+   * 启用 Cookie Jar
+   */
+  enabledCookieJar: false,
+  /**
+   * 启用探索功能
+   */
+  enabledExplore: true
+};
+const presetSources = [dogshuSource];
+function getPresetSources() {
+  return presetSources.map((source) => ({ ...source }));
+}
 console.log("IPC Module loaded. SearchService:", searchService);
 const IPC_CHANNELS = {
   // 窗口控制
@@ -76074,6 +76689,8 @@ const IPC_CHANNELS = {
   DELETE_SOURCE: "sources:delete",
   UPDATE_SOURCE: "sources:update",
   IMPORT_SOURCES: "sources:import",
+  TEST_SOURCE: "sources:test",
+  FETCH_URL: "http:fetch-url",
   // 书籍相关
   GET_BOOKS: "books:get",
   ADD_BOOK: "books:add",
@@ -76121,7 +76738,20 @@ function registerIpcHandlers() {
     return store.get("settings");
   });
   ipcMain$1.handle(IPC_CHANNELS.GET_SOURCES, () => {
-    return store.get("sources", []);
+    const userSources = store.get("sources", []);
+    const presetSourceList = getPresetSources();
+    const sourceMap = /* @__PURE__ */ new Map();
+    presetSourceList.forEach((source) => {
+      sourceMap.set(source.bookSourceUrl, source);
+    });
+    userSources.forEach((source) => {
+      sourceMap.set(source.bookSourceUrl, {
+        ...source,
+        // 确保预置书源保持 isPreset 标记
+        isPreset: sourceMap.has(source.bookSourceUrl) ? sourceMap.get(source.bookSourceUrl).isPreset : false
+      });
+    });
+    return Array.from(sourceMap.values());
   });
   ipcMain$1.handle(IPC_CHANNELS.ADD_SOURCE, (_, source) => {
     const sources = store.get("sources", []);
@@ -76131,7 +76761,13 @@ function registerIpcHandlers() {
   });
   ipcMain$1.handle(IPC_CHANNELS.DELETE_SOURCE, (_, sourceId) => {
     const sources = store.get("sources", []);
-    const filtered = sources.filter((s) => s.id !== sourceId);
+    const sourceToDelete = sources.find((s) => s.bookSourceUrl === sourceId);
+    if (sourceToDelete?.isPreset) {
+      const filtered2 = sources.filter((s) => s.bookSourceUrl !== sourceId);
+      store.set("sources", filtered2);
+      return filtered2;
+    }
+    const filtered = sources.filter((s) => s.bookSourceUrl !== sourceId);
     store.set("sources", filtered);
     return filtered;
   });
@@ -76147,18 +76783,29 @@ function registerIpcHandlers() {
   ipcMain$1.handle(IPC_CHANNELS.IMPORT_SOURCES, (_, sourcesJson) => {
     try {
       const imported = JSON.parse(sourcesJson);
-      const sources = store.get("sources", []);
+      let userSources = store.get("sources", []);
+      const presetSourceList = getPresetSources();
+      const presetUrls = new Set(presetSourceList.map((s) => s.bookSourceUrl));
       const sourcesToAdd = Array.isArray(imported) ? imported : [imported];
       sourcesToAdd.forEach((newSource) => {
-        const exists = sources.some((s) => s.bookSourceUrl === newSource.bookSourceUrl);
-        if (!exists) {
-          sources.push({
+        const existsIndex = userSources.findIndex((s) => s.bookSourceUrl === newSource.bookSourceUrl);
+        if (existsIndex !== -1) {
+          userSources[existsIndex] = {
             ...newSource,
-            enabled: newSource.enabled !== void 0 ? newSource.enabled : true
+            enabled: newSource.enabled !== void 0 ? newSource.enabled : true,
+            // 保持 isPreset 标记
+            isPreset: userSources[existsIndex].isPreset || presetUrls.has(newSource.bookSourceUrl)
+          };
+        } else {
+          const isPreset = presetUrls.has(newSource.bookSourceUrl);
+          userSources.push({
+            ...newSource,
+            enabled: newSource.enabled !== void 0 ? newSource.enabled : true,
+            isPreset
           });
         }
       });
-      store.set("sources", sources);
+      store.set("sources", userSources);
       return {
         success: true,
         count: sourcesToAdd.length
@@ -76167,6 +76814,54 @@ function registerIpcHandlers() {
       return {
         success: false,
         error: e.message
+      };
+    }
+  });
+  ipcMain$1.handle(IPC_CHANNELS.TEST_SOURCE, async (_, sourceId) => {
+    try {
+      const sources = store.get("sources", []);
+      const source = sources.find((s) => s.bookSourceUrl === sourceId);
+      if (!source) {
+        throw new Error(`未找到书源: ${sourceId}`);
+      }
+      console.log("[IPC] TEST_SOURCE:", source.bookSourceName);
+      const result = await sourceTestService.testSource(source);
+      return result;
+    } catch (e) {
+      console.error("[IPC] TEST_SOURCE error:", e);
+      return {
+        success: false,
+        sourceId,
+        error: e.message || String(e),
+        tests: {
+          search: { passed: false, duration: 0 },
+          toc: { passed: false, duration: 0 },
+          content: { passed: false, duration: 0 }
+        },
+        duration: 0
+      };
+    }
+  });
+  ipcMain$1.handle(IPC_CHANNELS.FETCH_URL, async (_, url) => {
+    try {
+      console.log("[IPC] FETCH_URL:", url);
+      const response2 = await httpClient.get(url, {
+        timeout: 15e3,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+          "Accept": "application/json, text/plain, */*"
+        }
+      });
+      return {
+        success: true,
+        data: response2.data,
+        headers: response2.headers
+      };
+    } catch (e) {
+      console.error("[IPC] FETCH_URL error:", e);
+      return {
+        success: false,
+        error: e.message || String(e)
       };
     }
   });
@@ -76410,6 +77105,23 @@ const trayManager = new TrayManager();
 const __filename$1 = fileURLToPath(import.meta.url);
 const __dirname$1 = path__default.dirname(__filename$1);
 const isDev = process.env.NODE_ENV === "development" || process.env.VITE_DEV_SERVER_URL;
+function getPreloadPath() {
+  if (isDev && process.env.VITE_DEV_SERVER_URL) {
+    const mjsPath2 = path__default.join(process.cwd(), "dist-electron", "preload.mjs");
+    if (fs__default.existsSync(mjsPath2)) {
+      console.log("[Main] Using preload (dev):", mjsPath2);
+      return mjsPath2;
+    }
+  }
+  const mjsPath = path__default.join(__dirname$1, "preload.mjs");
+  const jsPath = path__default.join(__dirname$1, "preload.js");
+  if (fs__default.existsSync(mjsPath)) {
+    console.log("[Main] Using preload:", mjsPath);
+    return mjsPath;
+  }
+  console.log("[Main] Using preload:", jsPath);
+  return jsPath;
+}
 function createMainWindow() {
   console.log("--- MAIN PROCESS STARTED (Fix Applied) ---");
   const mainWindow = new BrowserWindow({
@@ -76418,7 +77130,7 @@ function createMainWindow() {
     show: false,
     // 创建时不显示，避免打断用户操作
     webPreferences: {
-      preload: path__default.join(__dirname$1, "preload.js"),
+      preload: getPreloadPath(),
       contextIsolation: true,
       nodeIntegration: false
     }
@@ -76475,7 +77187,7 @@ function createReaderWindow() {
     // 初始位置
     y: 100,
     webPreferences: {
-      preload: path__default.join(__dirname$1, "preload.js"),
+      preload: getPreloadPath(),
       contextIsolation: true,
       nodeIntegration: false
     }

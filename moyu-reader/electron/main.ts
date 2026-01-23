@@ -12,14 +12,26 @@ const __dirname = path.dirname(__filename);
 const isDev = process.env.NODE_ENV === 'development' || process.env.VITE_DEV_SERVER_URL;
 
 function getPreloadPath() {
-  const mjsPath = path.join(__dirname, 'preload.mjs');
-  // 在开发环境或生产环境检查 .mjs
-  if (fs.existsSync(mjsPath)) {
-    console.log('[Main] Using preload:', mjsPath);
-    return mjsPath;
+  // 开发模式：使用项目根目录的 preload.mjs（Vite 构建产物）
+  if (isDev && process.env.VITE_DEV_SERVER_URL) {
+    const mjsPath = path.join(process.cwd(), 'dist-electron', 'preload.mjs')
+    if (fs.existsSync(mjsPath)) {
+      console.log('[Main] Using preload (dev):', mjsPath)
+      return mjsPath
+    }
   }
-  console.log('[Main] Using preload:', path.join(__dirname, 'preload.js'));
-  return path.join(__dirname, 'preload.js');
+
+  // 生产模式：使用当前目录的 preload.js
+  const mjsPath = path.join(__dirname, 'preload.mjs')
+  const jsPath = path.join(__dirname, 'preload.js')
+
+  if (fs.existsSync(mjsPath)) {
+    console.log('[Main] Using preload:', mjsPath)
+    return mjsPath
+  }
+
+  console.log('[Main] Using preload:', jsPath)
+  return jsPath
 }
 
 function createMainWindow() {
@@ -29,7 +41,7 @@ function createMainWindow() {
     height: 800,
     show: false, // 创建时不显示，避免打断用户操作
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: getPreloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
     },
@@ -92,7 +104,7 @@ function createReaderWindow() {
     x: 100,                    // 初始位置
     y: 100,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: getPreloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
     },

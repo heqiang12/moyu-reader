@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
 import type { SearchBook } from '../../../core/types'
+import { useMessageBox } from '@/composables/useMessageBox'
+
+const $msg = useMessageBox()
 
 // 状态
 const keyword = ref('')
@@ -187,7 +190,7 @@ async function handleSearch() {
     }
   } catch (e: any) {
     console.error('[SEARCH-FRONTEND] Search failed:', e)
-    alert(`Search failed: ${e.message || 'Unknown error'}`)
+    $msg.error(`Search failed: ${e.message || 'Unknown error'}`)
     isSearching.value = false
   }
 }
@@ -198,24 +201,27 @@ async function addToBookshelf(book: SearchBook) {
     const { electron } = window as any
     if (electron?.ipcRenderer) {
       // 转换为 Book 对象格式
-      // 注意：这里需要补全 Book 的其他字段，或者让后端处理
-      // 现在的 SearchBook 结构和 Book 结构有差异吗？
-      // src/core/types.ts 里 BookDetail extends SearchBook
-      // 但 src/stores/reader.ts 里有 Book 接口，字段略有不同
-      // 我们暂且传给 ADD_BOOK，假设主进程会处理 ID 生成等
+      // 生成唯一 ID（兼容各种环境）
+      const generateId = () => {
+        if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+          return crypto.randomUUID()
+        }
+        // 备选方案：使用时间戳 + 随机数
+        return Date.now().toString(36) + Math.random().toString(36).substring(2, 9)
+      }
       
       const bookToAdd = {
         ...book,
-        id: crypto.randomUUID(), // 生成临时ID，主进程可能会覆盖
+        id: generateId(),
         chapters: [] // 初始没有章节
       }
 
       await electron.ipcRenderer.invoke(electron.ipcChannels.ADD_BOOK, bookToAdd)
-      alert(`已添加 "${book.name}" 到书架`)
+      $msg.success(`已添加 "${book.name}" 到书架`)
     }
   } catch (e) {
     console.error('Failed to add book:', e)
-    alert('添加失败')
+    $msg.error('添加失败')
   }
 }
 

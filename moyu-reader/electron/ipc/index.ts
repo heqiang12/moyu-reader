@@ -2,7 +2,11 @@ import { ipcMain, BrowserWindow } from 'electron'
 import { windowManager } from '../services/windowManager'
 import { searchService as bookSearchService } from '../services/searchService'
 import { tocService } from '../services/tocService'
+import { sourceTestService } from '../services/sourceTestService'
+import { bookSourceTestService } from '../services/bookSourceTestService'
+import { httpClient } from '../../core/http'
 import { store } from '../store'
+import { getPresetSources } from '../../core/presetSources/dogshu'
 
 console.log('IPC Module loaded. SearchService:', bookSearchService)
 
@@ -28,6 +32,8 @@ export const IPC_CHANNELS = {
   DELETE_SOURCE: 'sources:delete',
   UPDATE_SOURCE: 'sources:update',
   IMPORT_SOURCES: 'sources:import',
+  TEST_SOURCE: 'sources:test',
+  FETCH_URL: 'http:fetch-url',
 
   // 书籍相关
   GET_BOOKS: 'books:get',
@@ -92,25 +98,60 @@ export function registerIpcHandlers() {
 
   // 书源相关
   ipcMain.handle(IPC_CHANNELS.GET_SOURCES, () => {
-    return store.get('sources', [])
+    // 获取用户存储的书源
+    const userSources: any[] = store.get('sources', [])
+
+    // 获取预置书源
+    const presetSourceList = getPresetSources()
+
+    // 合并书源，确保预置书源存在且不被删除
+    const sourceMap = new Map()
+
+    // 首先添加预置书源
+    presetSourceList.forEach(source => {
+      sourceMap.set(source.bookSourceUrl, source)
+    })
+
+    // 然后添加用户书源（覆盖预置书源的 enabled 状态）
+    userSources.forEach(source => {
+      sourceMap.set(source.bookSourceUrl, {
+        ...source,
+        // 确保预置书源保持 isPreset 标记
+        isPreset: sourceMap.has(source.bookSourceUrl) ? sourceMap.get(source.bookSourceUrl).isPreset : false
+      })
+    })
+
+    return Array.from(sourceMap.values())
   })
 
   ipcMain.handle(IPC_CHANNELS.ADD_SOURCE, (_, source) => {
-    const sources = store.get('sources', [])
+    const sources: any[] = store.get('sources', [])
     sources.push(source)
     store.set('sources', sources)
     return sources
   })
 
   ipcMain.handle(IPC_CHANNELS.DELETE_SOURCE, (_, sourceId) => {
-    const sources = store.get('sources', [])
-    const filtered = sources.filter((s: any) => s.id !== sourceId)
+    // 获取当前书源列表
+    const sources: any[] = store.get('sources', [])
+
+    // 检查是否为预置书源
+    const sourceToDelete = sources.find((s: any) => s.bookSourceUrl === sourceId)
+    if (sourceToDelete?.isPreset) {
+      // 预置书源不能删除，只从用户列表中移除（但下次启动会重新添加）
+      const filtered = sources.filter((s: any) => s.bookSourceUrl !== sourceId)
+      store.set('sources', filtered)
+      return filtered
+    }
+
+    // 普通书源可以删除
+    const filtered = sources.filter((s: any) => s.bookSourceUrl !== sourceId)
     store.set('sources', filtered)
     return filtered
   })
 
   ipcMain.handle(IPC_CHANNELS.UPDATE_SOURCE, (_, source) => {
-    const sources = store.get('sources', [])
+    const sources: any[] = store.get('sources', [])
     const index = sources.findIndex((s: any) => s.bookSourceUrl === source.bookSourceUrl)
     if (index !== -1) {
       sources[index] = source
@@ -122,21 +163,39 @@ export function registerIpcHandlers() {
   ipcMain.handle(IPC_CHANNELS.IMPORT_SOURCES, (_, sourcesJson) => {
     try {
       const imported = JSON.parse(sourcesJson)
-      const sources = store.get('sources', [])
+      let userSources: any[] = store.get('sources', [])
+
+      // 获取预置书源列表
+      const presetSourceList = getPresetSources()
+      const presetUrls = new Set(presetSourceList.map(s => s.bookSourceUrl))
+
       const sourcesToAdd = Array.isArray(imported) ? imported : [imported]
-      
+
       // 合并书源，避免重复
       sourcesToAdd.forEach((newSource: any) => {
-        const exists = sources.some((s: any) => s.bookSourceUrl === newSource.bookSourceUrl)
-        if (!exists) {
-          sources.push({
+        // 检查是否已存在
+        const existsIndex = userSources.findIndex((s: any) => s.bookSourceUrl === newSource.bookSourceUrl)
+
+        if (existsIndex !== -1) {
+          // 已存在，更新（但保持 isPreset 标记）
+          userSources[existsIndex] = {
             ...newSource,
             enabled: newSource.enabled !== undefined ? newSource.enabled : true,
+            // 保持 isPreset 标记
+            isPreset: userSources[existsIndex].isPreset || presetUrls.has(newSource.bookSourceUrl)
+          }
+        } else {
+          // 不存在，检查是否是预置书源
+          const isPreset = presetUrls.has(newSource.bookSourceUrl)
+          userSources.push({
+            ...newSource,
+            enabled: newSource.enabled !== undefined ? newSource.enabled : true,
+            isPreset
           })
         }
       })
-      
-      store.set('sources', sources)
+
+      store.set('sources', userSources)
       return {
         success: true,
         count: sourcesToAdd.length,
@@ -149,27 +208,81 @@ export function registerIpcHandlers() {
     }
   })
 
+  ipcMain.handle(IPC_CHANNELS.TEST_SOURCE, async (_, sourceId) => {
+    try {
+      const sources: any[] = store.get('sources', [])
+      const source = sources.find((s: any) => s.bookSourceUrl === sourceId)
+
+      if (!source) {
+        throw new Error(`未找到书源: ${sourceId}`)
+      }
+
+      console.log('[IPC] TEST_SOURCE:', source.bookSourceName)
+      const result = await sourceTestService.testSource(source)
+      return result
+    } catch (e: any) {
+      console.error('[IPC] TEST_SOURCE error:', e)
+      return {
+        success: false,
+        sourceId,
+        error: e.message || String(e),
+        tests: {
+          search: { passed: false, duration: 0 },
+          toc: { passed: false, duration: 0 },
+          content: { passed: false, duration: 0 }
+        },
+        duration: 0
+      }
+    }
+  })
+
+  // HTTP请求（用于绕过CORS）
+  ipcMain.handle(IPC_CHANNELS.FETCH_URL, async (_, url: string) => {
+    try {
+      console.log('[IPC] FETCH_URL:', url)
+      const response = await httpClient.get(url, {
+        timeout: 15000,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'application/json, text/plain, */*',
+        }
+      })
+
+      return {
+        success: true,
+        data: response.data,
+        headers: response.headers,
+      }
+    } catch (e: any) {
+      console.error('[IPC] FETCH_URL error:', e)
+      return {
+        success: false,
+        error: e.message || String(e),
+      }
+    }
+  })
+
   // 书籍相关
   ipcMain.handle(IPC_CHANNELS.GET_BOOKS, () => {
     return store.get('books', [])
   })
 
   ipcMain.handle(IPC_CHANNELS.ADD_BOOK, (_, book) => {
-    const books = store.get('books', [])
+    const books: any[] = store.get('books', [])
     books.push(book)
     store.set('books', books)
     return books
   })
 
   ipcMain.handle(IPC_CHANNELS.DELETE_BOOK, (_, bookId) => {
-    const books = store.get('books', [])
+    const books: any[] = store.get('books', [])
     const filtered = books.filter((b: any) => b.id !== bookId)
     store.set('books', filtered)
     return filtered
   })
 
   ipcMain.handle(IPC_CHANNELS.UPDATE_BOOK, (_, book) => {
-    const books = store.get('books', [])
+    const books: any[] = store.get('books', [])
     const index = books.findIndex((b: any) => b.id === book.id)
     if (index !== -1) {
       books[index] = book

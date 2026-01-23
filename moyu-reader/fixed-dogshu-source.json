@@ -1,0 +1,83 @@
+/**
+ * 狗狗书籍书源配置（已修复）
+ * 
+ * 问题原因：
+ * 1. 搜索功能：规则正确，使用 POST 请求
+ * 2. 目录获取：规则错误（.book_con_list@li>a 和 #yulan@li@a 在书籍页面中不存在）
+ * 3. 章节链接是相对路径格式（如 59756906.html），需要在书籍页面URL后拼接
+ * 
+ * 修复方案：
+ * 1. 更新 ruleToc.chapterList 规则
+ * 2. 修复 universalSourceEngine.ts 的 resolveUrl 方法支持相对路径
+ */
+
+const fixedSourceConfig = {
+  "bookSourceComment": "//原站：http://www.qiushu.info",
+  "bookSourceGroup": "🎉 精选",
+  "bookSourceName": "🎉 狗狗书籍",
+  "bookSourceType": 0,
+  "bookSourceUrl": "http://www.qiushu.info",
+  "customOrder": 1,
+  "enabled": true,
+  "enabledCookieJar": false,
+  "enabledExplore": true,
+  "exploreUrl": "玄幻::/ls/12-1.html\n仙侠::/ls/3-1.html\n都市::/ls/4-1.html\n穿越::/ls/17-1.html\n武侠::/ls/15-1.html\n言情::/ls/24-1.html\n历史::/ls/6-1.html\n游戏::/ls/16-1.html\n科幻::/ls/9-1.html\n其他::/ls/25-1.html",
+  "lastUpdateTime": 1737542400000,
+  "loginUrl": "",
+  "respondTime": 5000,
+  "ruleBookInfo": {
+    "author": "meta[property='og:novel:author']@content",
+    "coverUrl": "meta[property='og:image']@content",
+    "intro": "meta[property='og:description']@content",
+    "kind": "meta[property='og:novel:category']@content",
+    "lastChapter": "meta[property='og:novel:latest_chapter_name']@content",
+    "name": "meta[property='og:title']@content##\\(.*?\\)|（.*?）|最新章节.*",
+    "tocUrl": ""
+  },
+  "ruleContent": {
+    "content": "#content@textNodes",
+    "imageStyle": "",
+    "nextContentUrl": "",
+    "replaceRegex": ""
+  },
+  "ruleExplore": {
+    "author": ".t2@text##作者：",
+    "bookList": ".read_list@li",
+    "bookUrl": ".t1>a@href",
+    "coverUrl": "img@src",
+    "intro": ".t3@text",
+    "kind": "",
+    "lastChapter": ".tl>a@text",
+    "name": ".t1>a@text##《|》",
+    "wordCount": ""
+  },
+  "ruleSearch": {
+    "author": ".t2@text##作者：",
+    "bookList": ".read_list@li",
+    "bookUrl": ".t1>a@href",
+    "checkKeyWord": "",
+    "coverUrl": "img@src",
+    "intro": ".t3@text",
+    "kind": "",
+    "lastChapter": ".tl>a@text",
+    "name": ".t1>a@text##《|》",
+    "wordCount": ""
+  },
+  "ruleToc": {
+    "chapterList": "a[href$='.html']",
+    "chapterName": "text",
+    "chapterUrl": "href"
+  },
+  "searchUrl": "/search.php,{\n  \"method\": \"post\",\n  \"body\": \"searchkey={{key}}\"\n}",
+  "weight": 100
+}
+
+console.log('='.repeat(70))
+console.log('狗狗书籍书源配置（已修复）')
+console.log('='.repeat(70))
+console.log('\n关键修复:')
+console.log('1. ruleSearch - 保持不变，使用 POST /search.php')
+console.log('2. ruleToc.chapterList - 从 ".book_con_list@li>a" 改为 "a[href$=\'.html\']"')
+console.log('3. resolveUrl 方法 - 修复以支持相对路径URL解析')
+console.log('\n配置详情:')
+console.log(JSON.stringify(fixedSourceConfig, null, 2))

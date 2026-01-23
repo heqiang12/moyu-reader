@@ -10,15 +10,14 @@ export interface BookSource {
 
   // 基础URL
   baseUrl?: string
-  
+
   // 搜索URL (Legado 格式通常在这里)
   searchUrl?: string
 
   // 搜索规则
   ruleSearch: SearchRule
 
-
-  // 目录规则
+  // 书籍详情页规则
   ruleBookInfo: BookInfoRule
 
   // 目录规则
@@ -27,16 +26,66 @@ export interface BookSource {
   // 正文规则
   ruleContent: ContentRule
 
+  // 探索规则（分类浏览）
+  ruleExplore?: {
+    bookList: string
+    name: string
+    author: string
+    intro?: string
+    kind?: string
+    lastChapter?: string
+    wordCount?: string
+    coverUrl?: string
+    bookUrl: string
+  }
+
   // 是否启用
   enabled: boolean
 
   // 创建时间
   createdAt?: string
+
+  // 是否为预置书源（不可删除）
+  isPreset?: boolean
+
+  // 预置书源版本（用于更新检测）
+  presetVersion?: number
+
+  // 响应时间（毫秒）
+  respondTime?: number
+
+  // 权重（用于排序）
+  weight?: number
+
+  // 自定义排序顺序
+  customOrder?: number
+
+  // 启用 Cookie Jar
+  enabledCookieJar?: boolean
+
+  // 启用探索功能
+  enabledExplore?: boolean
+
+  // 源类型
+  bookSourceType?: number
+
+  // 书源注释
+  bookSourceComment?: string
+
+  // 最后更新时间
+  lastUpdateTime?: number
+
+  // 登录URL
+  loginUrl?: string
 }
 
 export interface SearchRule {
   // 搜索URL
   searchUrl: string
+  // HTTP 方法 (支持 POST)
+  method?: 'GET' | 'POST'
+  // 请求体 (POST 时使用)
+  body?: string
   // 书籍列表规则
   bookList: string | { type: string; rule: string }
   // 书名规则

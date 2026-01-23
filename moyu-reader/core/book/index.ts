@@ -248,12 +248,31 @@ export class BookManager {
       const html = await httpClient.fetchHtml(chapterUrl)
       content = ruleEngine.parseRule(html, contentRule).data
 
-      // 应用净化规则
-      if (source.ruleContent.replaceRegex && source.ruleContent.replaceRegex.length > 0) {
-        for (const regex of source.ruleContent.replaceRegex) {
-          content = ruleEngine.applyReplace(content, regex, '')
+      // 应用净化规则（支持数组格式和 ## 替换格式）
+      if (source.ruleContent.replaceRegex) {
+        const regexList = Array.isArray(source.ruleContent.replaceRegex)
+          ? source.ruleContent.replaceRegex
+          : [source.ruleContent.replaceRegex]
+
+        for (const regexPattern of regexList) {
+          if (typeof regexPattern === 'string') {
+            try {
+              // 支持格式: "pattern" 或 "pattern##replacement"
+              const parts = regexPattern.split('##')
+              const pattern = parts[0]
+              const replacement = parts[1] || ''
+              const regex = new RegExp(pattern, 'g')
+              content = content.replace(regex, replacement)
+              console.log(`[BookManager] Applied replaceRegex: ${pattern}`)
+            } catch (e) {
+              console.warn(`[BookManager] Invalid replaceRegex: ${regexPattern}`, e)
+            }
+          }
         }
       }
+
+      // 清理 HTML 实体和多余空白
+      content = content.replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()
     } catch (e) {
       console.error('获取章节内容失败:', e)
     }

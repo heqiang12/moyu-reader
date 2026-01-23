@@ -19,6 +19,8 @@ const IPC_CHANNELS = {
   DELETE_SOURCE: "sources:delete",
   UPDATE_SOURCE: "sources:update",
   IMPORT_SOURCES: "sources:import",
+  TEST_SOURCE: "sources:test",
+  FETCH_URL: "http:fetch-url",
 
   // 书籍相关
   GET_BOOKS: "books:get",

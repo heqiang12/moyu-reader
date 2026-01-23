@@ -151,7 +151,8 @@ export class RuleEngine {
     if (options.array) {
       const list = cssParser.parseList(content, rule)
       return list
-        .map((el: any) => (el as any).text())
+        .map((el: any) => (el as any).text?.() || '')
+        .get()
         .join('\n')
     }
 
@@ -265,8 +266,20 @@ export class RuleEngine {
         listItems = xPathParser.parseList(content, ruleStr)
         break
 
+      case RuleType.JSONPATH:
+        // JSONPath 返回的是匹配结果的数组
+        // 如果匹配结果是数组中包含数组（如 $.data 返回 [data数组]），需要展开
+        const jsonPathResult = jsonPathParser.parseList(content, ruleStr)
+        if (jsonPathResult.length === 1 && Array.isArray(jsonPathResult[0])) {
+          // 展开嵌套数组，如 $.data 返回 [[书籍1, 书籍2, ...]] 的情况
+          listItems = jsonPathResult[0]
+        } else {
+          listItems = jsonPathResult
+        }
+        break
+
       default:
-        // JSONPath 和 Regex 直接解析
+        // Regex 直接解析
         listItems = jsonPathParser.parseList(content, ruleStr)
         break
     }
@@ -274,6 +287,7 @@ export class RuleEngine {
     // 解析每个列表项
     for (const item of listItems) {
       let itemContent: string
+      let itemData: object | undefined
 
       // 根据列表类型获取单项内容
       if (listType === RuleType.CSS) {
@@ -284,6 +298,10 @@ export class RuleEngine {
       } else if (listType === RuleType.XPATH) {
         const serializer = new XMLSerializer()
         itemContent = serializer.serializeToString(item)
+      } else if (listType === RuleType.JSONPATH && typeof item === 'object' && item !== null) {
+        // JSONPath 返回的是对象时，直接使用对象解析字段
+        itemContent = ''
+        itemData = item
       } else {
         itemContent = String(item)
       }
@@ -291,8 +309,37 @@ export class RuleEngine {
       // 解析项的各个字段
       const parsedItem = {} as T
       for (const [key, rule] of Object.entries(itemRules)) {
-        const result = this.parseRule(itemContent, rule)
-        parsedItem[key as keyof T] = result.success ? result.data : ''
+        let result
+        if (itemData && typeof rule === 'string') {
+          if (rule.startsWith('$')) {
+            // JSONPath规则：在itemData上直接执行
+            const textResult = jsonPathParser.parseFirstText(itemData, rule)
+            result = { success: !!textResult, data: textResult }
+          } else if (rule.includes('{{')) {
+            // URL模板规则：需要替换变量
+            // 例如：/detail?book_id={{$.book_id}}&source={{$.source}}
+            let resolved = rule
+            // 匹配 {{$.字段名}} 或 {{字段名}} 格式
+            const varMatches = rule.match(/\{\{([^}]+)\}\}/g)
+            if (varMatches) {
+              for (const match of varMatches) {
+                const varPath = match.slice(2, -2).trim()  // 去掉 {{ 和 }}
+                const varValue = jsonPathParser.parseFirstText(itemData, varPath)
+                if (varValue) {
+                  resolved = resolved.replace(match, varValue)
+                }
+              }
+            }
+            result = { success: !!resolved, data: resolved }
+          } else {
+            // 其他字符串规则
+            result = { success: true, data: rule }
+          }
+        } else {
+          result = this.parseRule(itemContent, rule)
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(parsedItem as any)[key] = result.success ? result.data : ''
       }
       items.push(parsedItem)
     }

@@ -1,0 +1,67 @@
+/**
+ * 狗狗书籍预置书源配置（JSON格式）
+ *
+ * 网站: http://www.qiushu.info
+ *
+ * 使用方法:
+ * 1. 复制此JSON配置
+ * 2. 在书源管理中点击"导入"
+ * 3. 选择"粘贴JSON"模式
+ * 4. 粘贴配置并点击导入
+ *
+ * 注意: 导入时系统会自动设置 isPreset=true
+ */
+
+{
+  "bookSourceUrl": "http://www.qiushu.info",
+  "bookSourceName": "🎉 狗狗书籍",
+  "bookSourceGroup": "🎉 精选",
+  "bookSourceIcon": "🐕",
+  "enabled": true,
+  "isPreset": true,
+  "presetVersion": 1,
+  "searchUrl": "/search.php,{\n  \"method\": \"post\",\n  \"body\": \"searchkey={{key}}\"\n}",
+  "ruleSearch": {
+    "searchUrl": "/search.php,{\n  \"method\": \"post\",\n  \"body\": \"searchkey={{key}}\"\n}",
+    "bookList": ".read_list@li",
+    "name": ".t1>a@text##《|》",
+    "author": ".t2@text##作者：",
+    "intro": ".t3@text",
+    "kind": "",
+    "lastChapter": ".tl>a@text",
+    "wordCount": "",
+    "coverUrl": "dt>div.pic>img@src",
+    "bookUrl": ".t1>a@href"
+  },
+  "ruleBookInfo": {
+    "name": "meta[property=\"og:title\"]@content##\\(.*?\\)|（.*?）|最新章节.*",
+    "author": "meta[property=\"og:novel:author\"]@content",
+    "intro": "meta[property=\"og:description\"]@content",
+    "kind": "meta[property=\"og:novel:category\"]@content",
+    "wordCount": "",
+    "coverUrl": "meta[property=\"og:image\"]@content",
+    "tocUrl": ""
+  },
+  "ruleToc": {
+    "chapterList": "a[href$='.html']",
+    "chapterName": "text",
+    "chapterUrl": "href",
+    "nextTocUrl": ""
+  },
+  "ruleContent": {
+    "content": "#content@textNodes",
+    "nextContentUrl": "",
+    "replaceRegex": []
+  },
+  "ruleExplore": {
+    "bookList": ".read_list@li",
+    "name": ".t1>a@text##《|》",
+    "author": ".t2@text##作者：",
+    "intro": ".t3@text",
+    "kind": "",
+    "lastChapter": ".tl>a@text",
+    "wordCount": "",
+    "coverUrl": "dt>div.pic>img@src",
+    "bookUrl": ".t1>a@href"
+  }
+}

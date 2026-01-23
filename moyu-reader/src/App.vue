@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useSettingsStore } from './stores/settings'
+import MessageBox from './components/MessageBox.vue'
 
 const settingsStore = useSettingsStore()
+const messageBoxRef = ref()
 
 onMounted(() => {
   // 应用主题
@@ -16,6 +18,7 @@ onMounted(() => {
 
 <template>
   <router-view />
+  <MessageBox ref="messageBoxRef" />
 </template>
 
 <style>

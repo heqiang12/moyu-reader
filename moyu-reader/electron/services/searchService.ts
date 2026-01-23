@@ -1,9 +1,7 @@
-import { ruleEngine } from '../../core/parser'
-import { httpClient } from '../../core/http'
 import { BookSource, SearchBook } from '../../core/types'
-import { JsRuleExecutor, LegadoApiAdapter } from '../../core/js-rule'
 import * as fs from 'fs'
 import * as path from 'path'
+import { UniversalSourceEngine } from './universalSourceEngine'
 
 const LOG_FILE = path.join(process.cwd(), 'search_debug.log')
 
@@ -204,347 +202,56 @@ export class SearchService {
   }
 
   /**
-    * 搜索单个书源
-    */
+     * 搜索单个书源 - 使用通用引擎
+     */
   async searchOne(keyword: string, source: BookSource): Promise<SearchBook[]> {
-    const sourceName = source.bookSourceName || 'Unknown'
-    const startTime = Date.now()
+     const sourceName = source.bookSourceName || 'Unknown'
+     const startTime = Date.now()
 
-    try {
-      const searchRule = source.ruleSearch
-      const rawSearchUrl = source.searchUrl || searchRule.searchUrl
+     try {
+       const searchRule = source.ruleSearch
+       const rawSearchUrl = source.searchUrl || searchRule.searchUrl
 
-      if (!rawSearchUrl) {
-         console.log(`[${sourceName}] No searchUrl found`)
-         logToFile(`[${sourceName}] No searchUrl found`)
-         return []
-      }
-
-      // 记录原始搜索 URL（只记录前100字符）
-      console.log(`[${sourceName}] Raw searchUrl: ${rawSearchUrl.substring(0, 100)}...`)
-      logToFile(`[${sourceName}] Raw searchUrl: ${rawSearchUrl}`)
-
-      // 处理 JS 规则的 searchUrl
-      let url = rawSearchUrl
-      let method = 'GET'
-      let body: any = null
-      let headers: Record<string, string> = {}
-
-      if (JsRuleExecutor.isJsRule(rawSearchUrl)) {
-        console.log(`[${sourceName}] Using JS rule for searchUrl`)
-        logToFile(`[${sourceName}] Using JS rule for searchUrl`)
-        const jsExecutor = new JsRuleExecutor()
-        try {
-          const result = await jsExecutor.executeSearchUrl(
-            rawSearchUrl,
-            keyword,
-            1,
-            source.bookSourceUrl,
-            source
-          )
-          url = result.url
-          if (result.options) {
-            if (result.options.method) method = result.options.method.toUpperCase()
-            if (result.options.body) body = result.options.body
-            if (result.options.headers) headers = result.options.headers
-          }
-          console.log(`[${sourceName}] JS searchUrl executed: ${url}`)
-          logToFile(`[${sourceName}] JS searchUrl executed: ${url}`)
-        } catch (e: any) {
-          console.log(`[${sourceName}] JS searchUrl execution failed: ${e.message}`)
-          logToFile(`[${sourceName}] JS searchUrl execution failed: ${e.message}`)
+       if (!rawSearchUrl) {
+          console.log(`[${sourceName}] No searchUrl found`)
+          logToFile(`[${sourceName}] No searchUrl found`)
           return []
-        }
-      } else {
-        // 处理 URL (非 JS 规则)
-        
-        // 修复1: 清理 Legado 特殊变量语法 (如 {{cookie.removeCookie(...)}})
-        url = url.replace(/\{\{[^}]*\.removeCookie[^}]*\}\}/g, '')
-        url = url.replace(/\{\{[^}]*cookie[^}]*\}\}/gi, '')
-        url = url.trim()
-        
-        // 先处理 Legado URL 格式: fullUrl,{"method":"POST","body":"key={{key}}"}
-        // 这样可以确保 body 中的关键词也能正确替换
-        let optionsPart = ''
-        
-        const urlSplit = url.split(',')
-        if (urlSplit.length > 1 && urlSplit[1].trim().startsWith('{')) {
-          url = urlSplit[0]
-          optionsPart = urlSplit.slice(1).join(',')
-          try {
-            const options = JSON.parse(optionsPart)
-            if (options.method) method = options.method.toUpperCase()
-            if (options.body) body = options.body
-            if (options.headers) headers = options.headers
-            console.log(`[${sourceName}] Parsed Legado format: method=${method}, hasBody=${!!body}`)
-          } catch (e) {
-            console.log(`[${sourceName}] Failed to parse URL options: ${e}`)
-            logToFile(`[${sourceName}] Failed to parse URL options: ${e}`)
-          }
-        }
-        
-        // URL 编码关键词
-        const encodedKey = encodeURIComponent(keyword)
-        
-        // 替换 URL 中的关键词
-        const originalUrl = url
-        url = url
-          .replace(/{{key}}/g, encodedKey)
-          .replace(/%key%/g, encodedKey)
-        
-        // 替换页码 (默认为 1)
-        url = url
-          .replace(/{{page}}/g, '1')
-          .replace(/%page%/g, '1')
-        
-        // 替换 body 中的关键词
-        if (body && typeof body === 'string') {
-          const originalBody = body
-          body = body
-            .replace(/{{key}}/g, encodedKey)
-            .replace(/%key%/g, encodedKey)
-            .replace(/{{page}}/g, '1')
-            .replace(/%page%/g, '1')
-          console.log(`[${sourceName}] Body replaced: ${originalBody.substring(0, 50)}... -> ${body.substring(0, 50)}...`)
-        }
-        
-        console.log(`[${sourceName}] Final URL: ${url}`)
-        console.log(`[${sourceName}] Method: ${method}, Body: ${body ? body.substring(0, 50) + '...' : 'none'}`)
-      }
+       }
 
-      // 修复2: 如果是相对路径，通过 baseUrl 补全（自动从 bookSourceUrl 提取）
-      if (!url.startsWith('http')) {
-        // 优先使用显式 baseUrl，否则从 bookSourceUrl 自动提取
-        let base = source.baseUrl?.replace(/\/$/, '')
-        
-        if (!base && source.bookSourceUrl) {
-          try {
-            const urlObj = new URL(source.bookSourceUrl)
-            base = urlObj.origin
-            console.log(`[${sourceName}] Auto-extracted baseUrl: ${base}`)
-            logToFile(`[${sourceName}] Auto-extracted baseUrl from bookSourceUrl: ${base}`)
-          } catch (e) {
-            console.log(`[${sourceName}] Failed to extract baseUrl from bookSourceUrl: ${source.bookSourceUrl}`)
-          }
-        }
-        
-        if (base) {
-          const path = url.replace(/^\//, '')
-          url = `${base}/${path}`
-        } else {
-           console.log(`[${sourceName}] Invalid relative URL (no baseUrl): ${url}`)
-           logToFile(`[${sourceName}] Invalid relative URL (no baseUrl): ${url}`)
-           return []
-        }
-      }
+       console.log(`[${sourceName}] Using UniversalSourceEngine`)
+       logToFile(`[${sourceName}] Using UniversalSourceEngine`)
 
-      console.log(`[${sourceName}] Final request: ${method} ${url}`)
-      if (body) {
-        console.log(`[${sourceName}] Body: ${body}`)
-      }
-      logToFile(`[${sourceName}] Request: ${method} ${url}${body ? ', body: ' + body : ''}`)
-
-      // 获取响应（带超时）
-      const SOURCE_TIMEOUT = 8000 // 增加到 8 秒
-      let response
-
-      try {
-        const requestPromise = method === 'POST'
-          ? httpClient.post(url, body, {
-              headers,
-              responseType: 'arraybuffer',
-              timeout: SOURCE_TIMEOUT
-            })
-          : httpClient.get(url, {
-              headers,
-              responseType: 'arraybuffer',
-              timeout: SOURCE_TIMEOUT
-            })
-
-        response = await requestPromise
-
-      } catch (e: any) {
-        const errorMsg = e.message || e.code || 'Network error'
-        logToFile(`[${sourceName}] HTTP request failed: ${errorMsg}`)
-        return []
-      }
-
-      const content = await this.decodeResponse(response)
-      logToFile(`[${sourceName}] Response length: ${content.length}`)
-
-      // 如果没有列表规则，无法解析
-      const listRuleRaw = searchRule.bookList
-      if (!listRuleRaw) {
-        logToFile(`[${sourceName}] Missing bookList rule`)
-        return []
-      }
-
-      const listRule = getRuleString(listRuleRaw)
-
-      // 执行解析
-      let items: any[] = []
-
-      if (JsRuleExecutor.isJsRule(listRule)) {
-        logToFile(`[${sourceName}] Using JS rule for bookList`)
-        const jsExecutor = new JsRuleExecutor()
-        try {
-          const script = JsRuleExecutor.extractJsCode(listRule)
-          const jsResult = await jsExecutor.execute(script, {
-            key: keyword,
-            page: 1,
-            baseUrl: source.bookSourceUrl,
-            result: content,
-            url: '',
-            java: new LegadoApiAdapter(source.bookSourceUrl),
-            source
-          })
-
-          if (jsResult.success && jsResult.data) {
-            if (Array.isArray(jsResult.data)) {
-              items = jsResult.data
-            } else if (typeof jsResult.data === 'string') {
-              // Try to parse as JSON array
-              try {
-                items = JSON.parse(jsResult.data)
-              } catch {
-                items = []
-              }
-            } else {
-              items = []
-            }
-          }
-          logToFile(`[${sourceName}] JS bookList parsed ${items.length} items`)
-        } catch (e: any) {
-          logToFile(`[${sourceName}] JS bookList execution failed: ${e.message}`)
-          items = []
-        }
-      } else {
-        // 构建 itemRules
-        const itemRules: Record<string, any> = {}
-
-        const itemFields = [
-          'name', 'author', 'bookUrl', 'coverUrl', 'intro', 'kind', 'lastChapter', 'wordCount'
-        ]
-
-        itemFields.forEach(field => {
-          // @ts-ignore
-          const rule = searchRule[field]
-          if (rule) {
-            itemRules[field] = rule
-          }
-        })
-
-        // @ts-ignore
-        items = ruleEngine.parseList<any>(content, listRule, itemRules)
-        logToFile(`[${sourceName}] Parsed ${items.length} items`)
-      }
-
-      if (items.length > 0) {
-        logToFile(`[${sourceName}] First item: ${JSON.stringify(items[0]).substring(0, 200)}`)
-      }
-
-      // 修复3: 格式化结果并过滤无效项
-      const formatted = items.map(item => {
-        // 校验：name 和 bookUrl 必须是非空字符串
-        if (!item.name || !item.bookUrl) return null
-        
-        const name = String(item.name).trim()
-        const bookUrl = String(item.bookUrl).trim()
-        
-        // 过滤空字符串
-        if (!name || !bookUrl) return null
-        
-        // 过滤明显无效的书名（不包含中文字符）
-        // 注意：这会过滤掉所有纯英文书籍
-        if (!/[\u4e00-\u9fa5]/.test(name)) {
-          console.log(`[${sourceName}] Filtered non-Chinese book: ${name}`)
-          return null
-        }
-
-        // 解析完整 URL
-        const resolvedBookUrl = ruleEngine.resolveUrl(source.bookSourceUrl, bookUrl)
-        
-        // 调试：记录 URL 解析
-        if (items.indexOf(item) === 0) {
-          logToFile(`[${sourceName}] URL解析示例: "${bookUrl}" => "${resolvedBookUrl}"`)
-        }
-        
-        // 过滤无效的 bookUrl（空、/、或等于书源首页）
-        if (!resolvedBookUrl || 
-            resolvedBookUrl === source.bookSourceUrl || 
-            resolvedBookUrl === source.bookSourceUrl + '/' ||
-            resolvedBookUrl.endsWith('//')) {
-          logToFile(`[${sourceName}] 过滤无效 bookUrl: ${name} - ${resolvedBookUrl}`)
-          return null
-        }
-
-        return {
-          name,
-          author: item.author ? String(item.author).trim() : 'Unknown',
-          bookUrl: resolvedBookUrl,
-          coverUrl: item.coverUrl ? ruleEngine.resolveUrl(source.bookSourceUrl, item.coverUrl) : undefined,
-          intro: item.intro ? String(item.intro).trim() : undefined,
-          kind: item.kind ? String(item.kind).trim() : undefined,
-          lastChapter: item.lastChapter ? String(item.lastChapter).trim() : undefined,
-          wordCount: item.wordCount ? String(item.wordCount).trim() : undefined,
-          sourceId: source.bookSourceUrl,
-          sourceName: source.bookSourceName
-        } as SearchBook
-      }).filter((item): item is SearchBook => item !== null)
+       // 使用通用引擎搜索（引擎会解析 Legado 格式的 searchUrl）
+       const engine = new UniversalSourceEngine(source.bookSourceUrl, sourceName)
+       
+       const results = await engine.search(keyword, rawSearchUrl, {
+         bookList: searchRule.bookList,
+         name: searchRule.name,
+         author: searchRule.author,
+         bookUrl: searchRule.bookUrl,
+         coverUrl: searchRule.coverUrl,
+         intro: searchRule.intro,
+         kind: searchRule.kind,
+         lastChapter: searchRule.lastChapter,
+         wordCount: searchRule.wordCount
+       })
 
       const duration = Date.now() - startTime
-      logToFile(`[${sourceName}] Completed: ${formatted.length} valid items in ${duration}ms`)
+      logToFile(`[${sourceName}] Completed: ${results.length} valid items in ${duration}ms`)
 
-      return formatted
+      console.log(`[${sourceName}] Found ${results.length} books in ${duration}ms`)
+
+      return results
 
     } catch (e: any) {
       const duration = Date.now() - startTime
       const errorMsg = e.message || 'Unknown error'
       logToFile(`[${sourceName}] Search failed after ${duration}ms: ${errorMsg}`)
+      console.error(`[${sourceName}] Search error:`, errorMsg)
       return []
     }
   }
 
-  /**
-   * 解码响应数据 (支持 GBK)
-   */
-  private async decodeResponse(response: any): Promise<string> {
-    const buffer = response.data
-    const headers = response.headers
-    let charset = 'utf-8'
-
-    // 1. 尝试从 Content-Type 头获取编码
-    const contentType = headers['content-type'] || headers['Content-Type']
-    if (contentType && typeof contentType === 'string') {
-      const match = contentType.match(/charset=([\w-]+)/i)
-      if (match) {
-        charset = match[1]
-      }
-    }
-
-    // 2. 尝试从 HTML meta 标签获取
-    if (charset.toLowerCase() === 'utf-8' || !charset) {
-      try {
-        const textDecoder = new TextDecoder('utf-8')
-        const prefix = textDecoder.decode(new Uint8Array(buffer.slice(0, 1024)))
-        const metaMatch = prefix.match(/charset=["']?([\w-]+)/i)
-        if (metaMatch) {
-            const detected = metaMatch[1]
-            if (detected.toLowerCase() !== 'utf-8') {
-              charset = detected
-            }
-        }
-      } catch (e) {}
-    }
-
-    // 3. 解码
-    try {
-      const decoder = new TextDecoder(charset)
-      return decoder.decode(new Uint8Array(buffer))
-    } catch (e) {
-      return new TextDecoder('utf-8').decode(new Uint8Array(buffer))
-    }
-  }
 }
 
 export const searchService = new SearchService()

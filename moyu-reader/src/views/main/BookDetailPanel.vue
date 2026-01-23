@@ -55,37 +55,69 @@ async function fetchToc() {
     // 调试：打印书籍所有字段
     console.log('[BookDetail] Book object:', JSON.stringify(props.book, null, 2))
     
-    // 获取书籍 URL（可能存在不同的字段名）
-    const bookUrl = props.book.bookUrl || props.book.url || props.book.detailUrl
-    const sourceId = props.book.sourceId || props.book.bookSourceUrl
+    // 获取书籍 URL（兼容多种字段名）
+    const bookData = props.book
+    const bookUrl = bookData?.bookUrl || bookData?.url || bookData?.detailUrl || ''
+    const sourceId = bookData?.sourceId || bookData?.bookSourceUrl || ''
     
     // 参数校验
     if (!bookUrl) {
-      throw new Error(`书籍缺少 URL 信息。可用字段: ${Object.keys(props.book).join(', ')}`)
+      throw new Error(`书籍缺少 URL 信息。可用字段: ${Object.keys(bookData || {}).join(', ')}`)
     }
     if (!sourceId) {
-      throw new Error(`书籍缺少书源信息。可用字段: ${Object.keys(props.book).join(', ')}`)
+      throw new Error(`书籍缺少书源信息。可用字段: ${Object.keys(bookData || {}).join(', ')}`)
     }
     
     console.log('[BookDetail] Fetching TOC:', { bookUrl, sourceId })
+    
+    // 详细检查 electron 对象
+    if (!electron) {
+      throw new Error('window.electron 未定义')
+    }
+    if (!electron.ipcRenderer) {
+      throw new Error('electron.ipcRenderer 未定义')
+    }
+    if (!electron.ipcChannels) {
+      throw new Error('electron.ipcChannels 未定义')
+    }
+    const tocChannel = electron.ipcChannels.GET_TOC || 'books:get-toc'
+    console.log('[BookDetail] Using channel:', tocChannel)
     
     if (electron?.ipcRenderer) {
       // 1. 获取目录
       let result;
       try {
         // 使用 JSON 字符串传递，彻底规避 IPC 序列化问题
-        const paramsStr = JSON.stringify({ bookUrl, sourceId })
+        const paramsObj = { bookUrl, sourceId }
+        console.log('[BookDetail] Params object:', paramsObj)
+        
+        const paramsStr = JSON.stringify(paramsObj)
+        console.log('[BookDetail] Params string:', paramsStr)
+        
+        if (paramsStr === undefined) {
+          throw new Error('JSON.stringify 返回 undefined')
+        }
+        
+        // 再次确认参数是有效的字符串
+        if (typeof paramsStr !== 'string') {
+          throw new Error(`paramsStr 类型错误: ${typeof paramsStr}`)
+        }
         
         result = await electron.ipcRenderer.invoke(
-          electron.ipcChannels.GET_TOC, 
+          tocChannel, 
           paramsStr
         )
+        console.log('[BookDetail] IPC result:', result)
       } catch (err: any) {
         console.error('[BookDetail] IPC invoke failed:', err)
         throw new Error(`IPC 调用失败: ${err.message}`)
       }
       
       if (result.success) {
+        console.log('[BookDetail] TOC success, chapters count:', result.chapters?.length || 0)
+        if (result.chapters?.length > 0) {
+          console.log('[BookDetail] First 3 chapters:', JSON.stringify(result.chapters.slice(0, 3), null, 2))
+        }
         chapters.value = result.chapters
         
         // 2. 更新书籍 (分离 try-catch)
@@ -97,6 +129,7 @@ async function fetchToc() {
           // 更新失败不影响阅读，只打印日志
         }
       } else {
+        console.error('[BookDetail] TOC failed:', result.error)
         throw new Error(result.error || '获取目录服务端报错')
       }
     }
