@@ -18,11 +18,13 @@ export interface BookSource {
 
 interface StoreState {
     sources: BookSource[];
+    bookshelf: any[];
     initialized: boolean;
 }
 
 export const store = reactive<StoreState>({
     sources: [],
+    bookshelf: [],
     initialized: false
 });
 
@@ -78,4 +80,48 @@ export const removeSources = async (indices: number[]) => {
 export const updateSource = async (index: number, source: BookSource) => {
     store.sources[index] = source;
     await saveSources();
+};
+
+// --- Bookshelf Actions ---
+
+export const loadShelf = async () => {
+    try {
+        // @ts-ignore
+        const saved = await window.electronAPI.loadShelf();
+        if (saved) {
+             store.bookshelf = saved;
+        }
+    } catch(e) {
+        console.error('Store: Failed to load shelf', e);
+    }
+}
+
+export const saveShelf = async () => {
+    try {
+        // @ts-ignore
+        await window.electronAPI.saveShelf(JSON.parse(JSON.stringify(store.bookshelf)));
+    } catch(e) {
+        console.error('Store: Failed to save shelf', e);
+    }
+}
+
+export const addToShelf = async (book: any) => {
+    // Check duplication (by URL)
+    if (store.bookshelf.some(b => b.url === book.url)) {
+        return; // Already exists
+    }
+    const newBook = { 
+        ...book, 
+        addedAt: Date.now() 
+    };
+    store.bookshelf.unshift(newBook);
+    await saveShelf();
+};
+
+export const removeFromShelf = async (bookUrl: string) => {
+    const index = store.bookshelf.findIndex(b => b.url === bookUrl);
+    if (index !== -1) {
+        store.bookshelf.splice(index, 1);
+        await saveShelf();
+    }
 };

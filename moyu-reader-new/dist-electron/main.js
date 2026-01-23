@@ -40553,6 +40553,23 @@ electron.ipcMain.handle("source:save", async (_event, sources) => {
     throw e;
   }
 });
+const SHELF_FILE = path.join(electron.app.getPath("userData"), "bookshelf.json");
+electron.ipcMain.handle("shelf:load", async () => {
+  try {
+    const data2 = await require$$6$1.promises.readFile(SHELF_FILE, "utf-8");
+    return JSON.parse(data2);
+  } catch (e) {
+    return [];
+  }
+});
+electron.ipcMain.handle("shelf:save", async (_event, books) => {
+  try {
+    await require$$6$1.promises.writeFile(SHELF_FILE, JSON.stringify(books, null, 2), "utf-8");
+  } catch (e) {
+    console.error("Failed to save bookshelf:", e);
+    throw e;
+  }
+});
 electron.ipcMain.handle("source:check", async (event, source) => {
   console.log(`[Main] Checking source: ${source.bookSourceName}`);
   const start = Date.now();

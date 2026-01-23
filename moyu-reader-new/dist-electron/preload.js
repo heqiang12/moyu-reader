@@ -5,6 +5,8 @@ electron.contextBridge.exposeInMainWorld("electronAPI", {
   importFromUrl: (url) => electron.ipcRenderer.invoke("source:import-url", url),
   loadSources: () => electron.ipcRenderer.invoke("source:load"),
   saveSources: (sources) => electron.ipcRenderer.invoke("source:save", sources),
-  searchSource: (source, keyword) => electron.ipcRenderer.invoke("source:search", source, keyword)
+  searchSource: (source, keyword) => electron.ipcRenderer.invoke("source:search", source, keyword),
+  loadShelf: () => electron.ipcRenderer.invoke("shelf:load"),
+  saveShelf: (books) => electron.ipcRenderer.invoke("shelf:save", books)
 });
 console.log("Preload script loaded");

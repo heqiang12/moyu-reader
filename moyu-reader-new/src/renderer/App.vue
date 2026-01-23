@@ -3,6 +3,7 @@
 import { ref } from 'vue';
 import SourceManager from './views/SourceManager.vue';
 import Search from './views/Search.vue';
+import Bookshelf from './views/Bookshelf.vue';
 
 const activeTab = ref('bookshelf');
 </script>
@@ -72,22 +73,8 @@ const activeTab = ref('bookshelf');
 
         <!-- Content Slot -->
         <div class="flex-1 overflow-auto p-8 pt-12">
-             <div v-if="activeTab === 'bookshelf'" class="animate-fade-in">
-                 <h2 class="text-2xl font-bold mb-6">我的书架</h2>
-                 <div class="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-6">
-                     <!-- Mock Book Card -->
-                     <div v-for="i in 10" :key="i" class="group relative flex flex-col gap-3 cursor-pointer">
-                         <div class="relative aspect-[2/3] rounded-xl overflow-hidden shadow-sm transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-xl ring-1 ring-slate-900/5 dark:ring-white/10">
-                             <div class="absolute inset-0 bg-slate-200 dark:bg-slate-700 animate-pulse"></div>
-                             <!-- Glass Overlay on Hover -->
-                             <div class="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors"></div>
-                         </div>
-                         <div class="space-y-1">
-                             <div class="h-4 w-3/4 bg-slate-200 dark:bg-slate-700 rounded"></div>
-                             <div class="h-3 w-1/2 bg-slate-100 dark:bg-slate-800 rounded"></div>
-                         </div>
-                     </div>
-                 </div>
+             <div v-if="activeTab === 'bookshelf'" class="h-full">
+                 <Bookshelf />
              </div>
 
              <div v-else-if="activeTab === 'search'" class="h-full">

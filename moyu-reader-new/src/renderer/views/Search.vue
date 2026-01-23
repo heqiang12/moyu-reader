@@ -1,7 +1,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { store, BookSource } from '../store';
+import { store, addToShelf } from '../store';
 
 const searchQuery = ref('');
 const isSearching = ref(false);
@@ -46,6 +46,14 @@ const handleKeydown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
         performSearch();
     }
+};
+
+const handleAddToShelf = async (book: any) => {
+    await addToShelf(book);
+};
+
+const isInShelf = (bookUrl: string) => {
+    return store.bookshelf.some(b => b.url === bookUrl);
 };
 </script>
 
@@ -100,7 +108,7 @@ const handleKeydown = (e: KeyboardEvent) => {
                     class="group relative bg-white dark:bg-slate-800 rounded-xl p-4 shadow-sm hover:shadow-lg transition-all ring-1 ring-slate-900/5 dark:ring-white/5 cursor-pointer flex gap-4 overflow-hidden"
                 >
                     <!-- Cover (Uses simple placeholder if no cover) -->
-                    <div class="w-16 h-24 flex-shrink-0 bg-slate-200 dark:bg-slate-700 rounded-md overflow-hidden relative">
+                    <div class="w-16 h-24 flex-shrink-0 bg-slate-200 dark:bg-slate-700 rounded-md overflow-hidden relative group-hover:scale-105 transition-transform duration-300">
                          <img v-if="book.cover" :src="book.cover" class="w-full h-full object-cover" loading="lazy" @error="(e: any) => e.target.style.display='none'" />
                          <div v-else class="w-full h-full flex items-center justify-center text-2xl">📖</div>
                     </div>
@@ -114,10 +122,23 @@ const handleKeydown = (e: KeyboardEvent) => {
                             {{ book.author }}
                         </div>
                         <div class="mt-auto flex items-center justify-between">
-                            <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-medium">
+                            <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-medium truncate max-w-[100px]">
                                 {{ book.sourceName }}
                             </span>
-                            <span v-if="book.kind" class="text-xs text-slate-400">{{ book.kind }}</span>
+                            <span v-if="book.kind" class="text-xs text-slate-400 truncate max-w-[80px]">{{ book.kind }}</span>
+                        </div>
+                        
+                        <!-- Add to Shelf Button -->
+                        <div class="absolute right-4 bottom-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                             <button v-if="!isInShelf(book.url)" 
+                                 @click.stop="handleAddToShelf(book)"
+                                 class="p-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg shadow-lg shadow-indigo-500/30 transition transform hover:scale-110"
+                                 title="加入书架">
+                                 <span class="i-carbon-add">➕</span>
+                             </button>
+                             <div v-else class="px-2 py-1 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 text-xs rounded-lg font-bold">
+                                 已在书架
+                             </div>
                         </div>
                     </div>
                 </div>

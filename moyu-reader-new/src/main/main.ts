@@ -86,6 +86,27 @@ ipcMain.handle('source:save', async (_event, sources: any[]) => {
     }
 });
 
+// Bookshelf Persistence
+const SHELF_FILE = path.join(app.getPath('userData'), 'bookshelf.json');
+
+ipcMain.handle('shelf:load', async () => {
+    try {
+        const data = await fs.readFile(SHELF_FILE, 'utf-8');
+        return JSON.parse(data);
+    } catch (e) {
+        return [];
+    }
+});
+
+ipcMain.handle('shelf:save', async (_event, books: any[]) => {
+    try {
+         await fs.writeFile(SHELF_FILE, JSON.stringify(books, null, 2), 'utf-8');
+    } catch (e: any) {
+        console.error('Failed to save bookshelf:', e);
+        throw e;
+    }
+});
+
 ipcMain.handle('source:check', async (event, source: BookSource) => {
 // ... rest of existing code
     console.log(`[Main] Checking source: ${source.bookSourceName}`);
