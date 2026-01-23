@@ -37,13 +37,72 @@ const sources = ref<BookSource[]>([
 const showImportModal = ref(false);
 const importUrl = ref('');
 
-const checkSource = (index: number) => {
+const checkSource = async (index: number) => {
     sources.value[index].status = 'checking';
-    setTimeout(() => {
-        // Mock check
-        sources.value[index].status = Math.random() > 0.5 ? 'valid' : 'invalid';
-        sources.value[index].latency = Math.floor(Math.random() * 500);
-    }, 1000);
+    sources.value[index].latency = undefined; // Reset latency
+    
+    try {
+        // @ts-ignore
+        const result = await window.electronAPI.checkSource(JSON.parse(JSON.stringify(sources.value[index])));
+        console.log('Check Result:', result);
+        
+        sources.value[index].status = result.status;
+        sources.value[index].latency = result.latency;
+    } catch (e) {
+        console.error('Source verification failed:', e);
+        sources.value[index].status = 'invalid';
+    }
+};
+
+const importSource = async () => {
+    const input = importUrl.value.trim();
+    if (!input) return;
+    
+    try {
+        let json: any;
+
+        // Check if input is a URL
+        if (input.startsWith('http://') || input.startsWith('https://')) {
+            // @ts-ignore
+            json = await window.electronAPI.importFromUrl(input);
+        } else {
+            json = JSON.parse(input);
+        }
+
+        // Handle Array or Single Object
+        const sourcesToAdd = Array.isArray(json) ? json : [json];
+        
+        let addedCount = 0;
+        for (const item of sourcesToAdd) {
+             // Basic validation
+             if (!item.bookSourceName || (!item.bookSourceUrl && !item.searchUrl)) {
+                 continue; // Skip invalid
+             }
+
+             const newSource: BookSource = {
+                bookSourceName: item.bookSourceName || 'Unknown',
+                bookSourceUrl: item.bookSourceUrl || '',
+                bookSourceGroup: item.bookSourceGroup,
+                enabled: true,
+                status: 'valid', 
+                ...item
+            };
+            sources.value.unshift(newSource);
+            addedCount++;
+        }
+        
+        showImportModal.value = false;
+        importUrl.value = '';
+        
+        // Auto-check the first added source if it was a single import
+        if (addedCount === 1) {
+            checkSource(0);
+        }
+        
+    } catch (e) {
+        alert('导入失败: ' + (e as Error).message);
+        console.error('Import failed', e);
+    }
 };
 
 </script>
@@ -129,7 +188,7 @@ const checkSource = (index: number) => {
              
              <div class="flex justify-end gap-3">
                  <button @click="showImportModal = false" class="px-4 py-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg font-medium transition">取消</button>
-                 <button class="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg font-medium shadow-lg shadow-indigo-500/30 transition">确认导入</button>
+                 <button @click="importSource" class="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg font-medium shadow-lg shadow-indigo-500/30 transition">确认导入</button>
              </div>
         </div>
     </div>
