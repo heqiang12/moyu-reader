@@ -58,16 +58,46 @@ app.on('activate', () => {
   }
 });
 
+// Import fs promise
+import { promises as fs } from 'fs';
+
+// ... (Existing Imports)
+
+// Persistence Path
+const SOURCES_FILE = path.join(app.getPath('userData'), 'sources.json');
+
 // IPC Handlers
+ipcMain.handle('source:load', async () => {
+    try {
+        const data = await fs.readFile(SOURCES_FILE, 'utf-8');
+        return JSON.parse(data);
+    } catch (e) {
+        // If file doesn't exist, return empty array
+        return [];
+    }
+});
+
+ipcMain.handle('source:save', async (_event, sources: any[]) => {
+    try {
+         await fs.writeFile(SOURCES_FILE, JSON.stringify(sources, null, 2), 'utf-8');
+    } catch (e: any) {
+        console.error('Failed to save sources:', e);
+        throw e;
+    }
+});
+
 ipcMain.handle('source:check', async (event, source: BookSource) => {
+// ... rest of existing code
     console.log(`[Main] Checking source: ${source.bookSourceName}`);
     const start = Date.now();
+    let currentStep = 'Search';
     try {
         const engine = new LegadoEngine(source);
-        let currentStep = 'Search';
+        const keyword = source.ruleSearch?.checkKeyWord || '我的';
         
         // 1. Search Verification
-        const results = await engine.search('我的');
+        console.log(`[Main] Step: ${currentStep} with keyword: ${keyword}`);
+        const results = await engine.search(keyword);
         if (!results || results.length === 0) {
             throw new Error('Search found minimal results or failed');
         }
@@ -77,6 +107,7 @@ ipcMain.handle('source:check', async (event, source: BookSource) => {
         const firstBook = results[0];
         if (!firstBook.url) throw new Error('First search result has no URL');
         
+        console.log(`[Main] Step: ${currentStep} for ${firstBook.name}`);
         const chapters = await engine.getToc(firstBook.url);
         if (!chapters || chapters.length === 0) {
             throw new Error('Table of Contents is empty');
@@ -87,8 +118,9 @@ ipcMain.handle('source:check', async (event, source: BookSource) => {
         const firstChapter = chapters[0];
         if (!firstChapter.url) throw new Error('First chapter has no URL');
         
+        console.log(`[Main] Step: ${currentStep} for chapter: ${firstChapter.name}`);
         const content = await engine.getContent(firstChapter.url);
-        if (!content || content.length < 50) { // arbitrary length check
+        if (!content || content.length < 50) {
             throw new Error('Content too short or empty');
         }
 
@@ -99,11 +131,11 @@ ipcMain.handle('source:check', async (event, source: BookSource) => {
             message: `OK: ${results.length} books, ${chapters.length} chapters`
         };
     } catch (e: any) {
-        console.error('[Main] Source Check Failed:', e);
+        console.error(`[Main] Source Check Failed at [${currentStep}]:`, e);
         return {
             status: 'invalid',
             latency: 0,
-            message: `${e.message || e}`
+            message: `[${currentStep}] ${e.message || e}`
         };
     }
 });

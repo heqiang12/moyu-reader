@@ -1,6 +1,6 @@
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 
 interface BookSource {
   bookSourceName: string;
@@ -13,22 +13,41 @@ interface BookSource {
   [key: string]: any;
 }
 
-const sources = ref<BookSource[]>([
-  {
-      bookSourceName: 'JSONPlaceholder API',
-      bookSourceUrl: 'https://jsonplaceholder.typicode.com',
-      bookSourceGroup: 'Dev',
-      enabled: true,
-      status: 'valid',
-      latency: 45
-  },
-  {
-      bookSourceName: 'XBiquge (WAF)',
-      bookSourceUrl: 'https://www.xbiquge.la/',
-      enabled: false,
-      status: 'invalid'
-  }
-]);
+const sources = ref<BookSource[]>([]);
+
+// Initialize Persistence
+onMounted(async () => {
+    try {
+        // @ts-ignore
+        const saved = await window.electronAPI.loadSources();
+        if (saved && saved.length > 0) {
+            sources.value = saved;
+        } else {
+             // Init with default if empty
+             sources.value = [
+                  {
+                      bookSourceName: 'JSONPlaceholder API',
+                      bookSourceUrl: 'https://jsonplaceholder.typicode.com',
+                      bookSourceGroup: 'Dev',
+                      enabled: true,
+                      status: 'valid',
+                      latency: 45
+                  }
+             ];
+        }
+    } catch(e) {
+        console.error('Failed to load sources', e);
+    }
+});
+
+const saveSources = async () => {
+    try {
+        // @ts-ignore
+        await window.electronAPI.saveSources(JSON.parse(JSON.stringify(sources.value)));
+    } catch(e) {
+        console.error('Failed to save sources', e);
+    }
+};
 
 // Selection State
 const selectedIndices = ref<Set<number>>(new Set());
@@ -59,7 +78,7 @@ const toggleSelectAll = () => {
     }
 };
 
-const deleteSelected = () => {
+const deleteSelected = async () => {
     if (!confirm(`确定要删除选中的 ${selectedIndices.value.size} 个书源吗？`)) return;
     
     // Convert to array and sort descending to delete safely
@@ -68,12 +87,14 @@ const deleteSelected = () => {
         sources.value.splice(i, 1);
     });
     selectedIndices.value.clear();
+    await saveSources();
 };
 
-const batchEnable = (enable: boolean) => {
+const batchEnable = async (enable: boolean) => {
     selectedIndices.value.forEach(i => {
         sources.value[i].enabled = enable;
     });
+    await saveSources();
 };
 
 const openEditModal = (index: number) => {
@@ -83,7 +104,7 @@ const openEditModal = (index: number) => {
     showEditModal.value = true;
 };
 
-const saveEdit = () => {
+const saveEdit = async () => {
     try {
         const json = JSON.parse(editContent.value);
         if (editingIndex.value !== -1) {
@@ -93,6 +114,7 @@ const saveEdit = () => {
                 status: undefined, // Reset status on edit
                 latency: undefined
             };
+            await saveSources();
         }
         showEditModal.value = false;
         editingIndex.value = -1;
@@ -161,6 +183,10 @@ const importSource = async () => {
         showImportModal.value = false;
         importUrl.value = '';
         
+        if (addedCount > 0) {
+            await saveSources();
+        }
+
         // Auto-check the first added source if it was a single import
         if (addedCount === 1) {
             checkSource(0);
@@ -170,6 +196,11 @@ const importSource = async () => {
         alert('导入失败: ' + (e as Error).message);
         console.error('Import failed', e);
     }
+};
+
+const toggleEnabled = async (source: BookSource) => {
+    source.enabled = !source.enabled;
+    await saveSources();
 };
 
 </script>

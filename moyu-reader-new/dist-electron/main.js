@@ -39745,6 +39745,8 @@ class LegadoEngine {
     this.mockAdapter = handler;
   }
   async fetchPage(url, options = {}) {
+    url = url.trim().replace(/\?&/g, "?");
+    url = url.replace(/([^:])\/\//g, "$1/");
     console.log(`[Engine] fetchPage: ${url}`);
     if (this.mockAdapter) {
       const mock = this.mockAdapter(url);
@@ -39753,67 +39755,7 @@ class LegadoEngine {
         return mock;
       }
     }
-    let net;
-    try {
-      const electron2 = require("electron");
-      net = electron2.net;
-    } catch (e) {
-      console.warn("[Engine] electron.net not available, falling back to axios");
-    }
-    if (!net) {
-      return this.fetchPageAxios(url, options);
-    }
-    return new Promise((resolve, reject) => {
-      const method = options.method || "GET";
-      const request = net.request({
-        method,
-        url,
-        redirect: "follow"
-      });
-      request.setHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-      if (!options.headers?.["Referer"]) ;
-      if (options.headers) {
-        for (const [key, value] of Object.entries(options.headers)) {
-          if (value) request.setHeader(key, value);
-        }
-      }
-      if (method === "POST" && !request.getHeader("Content-Type")) {
-        request.setHeader("Content-Type", "application/x-www-form-urlencoded");
-      }
-      request.on("response", (response) => {
-        const chunks = [];
-        response.on("data", (chunk) => chunks.push(chunk));
-        response.on("end", () => {
-          const buffer = Buffer.concat(chunks);
-          let charset = "utf-8";
-          const contentType = response.headers["content-type"];
-          if (contentType && Array.isArray(contentType) && contentType[0].includes("charset=")) {
-            charset = contentType[0].split("charset=")[1].trim();
-          } else if (typeof contentType === "string" && contentType.includes("charset=")) {
-            charset = contentType.split("charset=")[1].trim();
-          }
-          if (url.includes("80zw") || url.includes("qiushu") || this.source.bookSourceUrl && this.source.bookSourceUrl.includes("80zw")) {
-            charset = "gbk";
-          }
-          let decoded;
-          if (/gbk|gb2312/i.test(charset)) {
-            decoded = libExports.decode(buffer, "gbk");
-          } else {
-            decoded = buffer.toString();
-          }
-          console.log(`[Engine] Response Length: ${decoded.length}`);
-          resolve(decoded);
-        });
-      });
-      request.on("error", (error) => {
-        console.error(`[Engine] Net Error: ${error.message}`);
-        reject(error);
-      });
-      if (options.data) {
-        request.write(options.data);
-      }
-      request.end();
-    });
+    return this.fetchPageAxios(url, options);
   }
   async fetchPageAxios(url, options) {
     const headers = {
@@ -39833,20 +39775,24 @@ class LegadoEngine {
         timeout: 15e3,
         validateStatus: () => true
       });
-      let charset = "utf-8";
+      let charset = options.charset || "utf-8";
       const contentType = response.headers["content-type"];
-      if (contentType && contentType.includes("charset=")) {
-        charset = contentType.split("charset=")[1].trim();
+      if (!options.charset || options.charset.toLowerCase() === "utf-8") {
+        if (contentType && contentType.includes("charset=")) {
+          charset = contentType.split("charset=")[1].trim();
+        }
       }
-      if ((url.includes("80zw") || url.includes("qiushu")) && !url.includes("wap.80zw")) {
-        charset = "gbk";
+      if (charset.toLowerCase() === "utf-8") {
+        if (url.includes("80zw") && !url.includes("wap") || url.includes("qiushu") || url.includes("qbtr")) {
+          charset = "gbk";
+        }
       }
       if (/gbk|gb2312/i.test(charset)) {
         return libExports.decode(response.data, "gbk");
       }
-      return response.data.toString();
+      return Buffer.from(response.data).toString("utf8");
     } catch (e) {
-      console.error(`[Engine] Axios Error: ${e}`);
+      console.error(`[Engine] Axios Error: ${e.message}`);
       return "";
     }
   }
@@ -39894,7 +39840,7 @@ class LegadoEngine {
     if (ruleStr.startsWith("@css:")) {
       cssRule = ruleStr.substring(5);
     }
-    return this.parseCss(context, cssRule);
+    return this.parseCss(item, cssRule);
   }
   // --- Specific Parsers ---
   parseCss(context, ruleStr) {
@@ -40182,7 +40128,11 @@ class LegadoEngine {
         key: keyword,
         page: 1,
         // Default page 1 for search
-        java: java2,
+        java: {
+          ...java2,
+          ajax: async (u) => this.ajax(u),
+          connect: async (u) => this.ajax(u)
+        },
         source: {
           getKey: () => this.source.bookSourceUrl
         },
@@ -40218,33 +40168,28 @@ class LegadoEngine {
         console.error("[Engine] JS Search URL Error:", e);
       }
     }
-    if (url.includes(",{")) {
-      const splitIndex = url.indexOf(",{");
-      const urlPart = url.substring(0, splitIndex);
-      const jsonPart = url.substring(splitIndex + 1);
-      try {
-        const config = JSON.parse(jsonPart);
-        url = urlPart;
-        method = config.method || method;
-        body = config.body || body;
-        headers = { ...headers, ...config.headers };
-      } catch (e) {
-        console.error("Failed to parse searchUrl JSON", e);
-      }
-    }
+    const urlConfig = this.parseUrlConfig(url);
+    url = urlConfig.url;
+    method = urlConfig.method;
+    body = urlConfig.body || body;
+    headers = { ...headers, ...urlConfig.headers };
+    const explicitCharset = urlConfig.charset;
     if (!url.startsWith("http")) {
-      if (this.source.bookSourceUrl.endsWith("/") && url.startsWith("/")) {
-        url = this.source.bookSourceUrl + url.substring(1);
-      } else if (!this.source.bookSourceUrl.endsWith("/") && !url.startsWith("/")) {
-        url = this.source.bookSourceUrl + "/" + url;
-      } else {
-        url = this.source.bookSourceUrl + url;
-      }
+      const baseUrl = this.source.bookSourceUrl.replace(/\/$/, "");
+      const urlPath = url.startsWith("/") ? url : "/" + url;
+      url = baseUrl + urlPath;
     }
-    url = url.replace("{{key}}", encodeURIComponent(keyword));
+    url = url.replace(/([^:])\/\//g, "$1/");
+    url = url.replace(/\?&/g, "?");
+    let searchCharset = "utf-8";
+    if (explicitCharset) {
+      searchCharset = explicitCharset.toLowerCase();
+    } else if (this.source.searchUrl?.toLowerCase().includes("charset=gbk") || this.source.searchUrl?.toLowerCase().includes("charset=gb2312") || this.source.bookSourceUrl.includes("80zw") || this.source.bookSourceUrl.includes("qiushu")) {
+      searchCharset = "gbk";
+    }
+    const encodedKey = /gbk|gb2312/i.test(searchCharset) ? Array.from(libExports.encode(keyword, "gbk")).map((b) => "%" + b.toString(16).toUpperCase().padStart(2, "0")).join("") : encodeURIComponent(keyword);
+    url = url.replace("{{key}}", encodedKey);
     if (body) {
-      const buf = libExports.encode(keyword, "gbk");
-      const encodedKey = Array.from(buf).map((b) => "%" + b.toString(16).toUpperCase().padStart(2, "0")).join("");
       body = body.replace("{{key}}", encodedKey);
     }
     if (method === "POST") {
@@ -40256,12 +40201,13 @@ class LegadoEngine {
       ...headers
     };
     if (method === "POST" && !finalHeaders["Content-Type"]) {
-      finalHeaders["Content-Type"] = "application/x-www-form-urlencoded; charset=gbk";
+      finalHeaders["Content-Type"] = `application/x-www-form-urlencoded; charset=${searchCharset}`;
     }
     const html2 = await this.fetchPage(url, {
       method,
       data: body,
-      headers: finalHeaders
+      headers: finalHeaders,
+      charset: searchCharset
     });
     const listRule = this.source.ruleSearch?.bookList;
     const books = [];
@@ -40279,7 +40225,7 @@ class LegadoEngine {
           try {
             const trimmed = html2.trim();
             if (trimmed.startsWith("{") && trimmed.endsWith("}") || trimmed.startsWith("[") && trimmed.endsWith("]")) {
-              const json = JSON.parse(html2);
+              const json = JSON.parse(trimmed);
               isJson = true;
               let rule = listRule;
               if (rule.startsWith("@json:")) rule = rule.substring(6);
@@ -40334,6 +40280,10 @@ class LegadoEngine {
     }
     return books;
   }
+  async ajax(url) {
+    const { url: u, method, body, headers } = this.parseUrlConfig(url);
+    return await this.fetchPage(u, { method, data: body, headers });
+  }
   createJavaContext() {
     return {
       put: (k, v) => {
@@ -40346,16 +40296,13 @@ class LegadoEngine {
         return crypto.createHash("md5").update(str).digest("hex");
       },
       log: console.log,
-      ajax: async (url) => {
-        const { url: u, method, body, headers } = this.parseUrlConfig(url);
-        return await this.fetchPage(u, { method, data: body, headers });
-      },
+      ajax: async (url) => this.ajax(url),
       connect: async (url) => {
-        const { url: u, method, body, headers } = this.parseUrlConfig(url);
+        const u = url;
         return {
-          body: () => {
-            return "Not Implemented";
-          }
+          body: () => ({
+            text: async () => await this.ajax(u)
+          })
         };
       }
     };
@@ -40365,6 +40312,7 @@ class LegadoEngine {
     let headers = {};
     let body = void 0;
     let url = urlStr;
+    let charset = void 0;
     if (urlStr.includes(",{")) {
       const splitIndex = urlStr.indexOf(",{");
       const urlPart = urlStr.substring(0, splitIndex);
@@ -40375,19 +40323,20 @@ class LegadoEngine {
         method = config.method || method;
         body = config.body;
         headers = config.headers || {};
+        charset = config.charset;
       } catch (e) {
         console.error("URL Config Error", e);
       }
     }
-    return { url, method, body, headers };
+    return { url, method, body, headers, charset };
   }
   async getToc(bookUrl) {
-    let { url, method, body, headers } = this.parseUrlConfig(bookUrl);
+    let { url, method, body, headers, charset: detailCharset } = this.parseUrlConfig(bookUrl);
     if (!url.startsWith("http")) {
       url = this.source.bookSourceUrl + (url.startsWith("/") ? "" : "/") + url;
     }
     console.log(`[Engine] calling getToc with resolved URL: "${url}"`);
-    let html2 = await this.fetchPage(url, { method, data: body, headers });
+    let html2 = await this.fetchPage(url, { method, data: body, headers, charset: detailCharset });
     if (this.source.ruleBookInfo?.tocUrl) {
       console.log("[Engine] Resolving separate TOC URL...");
       let context = html2;
@@ -40432,7 +40381,7 @@ class LegadoEngine {
           nextUrl = this.source.bookSourceUrl + (nextUrl.startsWith("/") ? "" : "/") + nextUrl;
         }
         console.log(`[Engine] Fetching Real TOC URL: ${nextUrl}`);
-        html2 = await this.fetchPage(nextUrl, { method: cfg.method, data: cfg.body, headers: cfg.headers });
+        html2 = await this.fetchPage(nextUrl, { method: cfg.method, data: cfg.body, headers: cfg.headers, charset: cfg.charset });
       }
     }
     const listRule = this.source.ruleToc?.chapterList;
@@ -40496,12 +40445,12 @@ class LegadoEngine {
     return chapters;
   }
   async getContent(chapterUrl) {
-    let { url, method, body, headers } = this.parseUrlConfig(chapterUrl);
+    let { url, method, body, headers, charset } = this.parseUrlConfig(chapterUrl);
     if (!url.startsWith("http")) {
       url = this.source.bookSourceUrl + (url.startsWith("/") ? "" : "/") + url;
     }
     console.log(`[Engine] Fetching Content from ${url}`);
-    const html2 = await this.fetchPage(url, { method, data: body, headers });
+    const html2 = await this.fetchPage(url, { method, data: body, headers, charset });
     const contentRule = this.source.ruleContent?.content || "";
     let content = "";
     let isJson = false;
@@ -40587,19 +40536,39 @@ electron.app.on("activate", () => {
     createWindow();
   }
 });
+const SOURCES_FILE = path.join(electron.app.getPath("userData"), "sources.json");
+electron.ipcMain.handle("source:load", async () => {
+  try {
+    const data2 = await require$$6$1.promises.readFile(SOURCES_FILE, "utf-8");
+    return JSON.parse(data2);
+  } catch (e) {
+    return [];
+  }
+});
+electron.ipcMain.handle("source:save", async (_event, sources) => {
+  try {
+    await require$$6$1.promises.writeFile(SOURCES_FILE, JSON.stringify(sources, null, 2), "utf-8");
+  } catch (e) {
+    console.error("Failed to save sources:", e);
+    throw e;
+  }
+});
 electron.ipcMain.handle("source:check", async (event, source) => {
   console.log(`[Main] Checking source: ${source.bookSourceName}`);
   const start = Date.now();
+  let currentStep = "Search";
   try {
     const engine = new LegadoEngine(source);
-    let currentStep = "Search";
-    const results = await engine.search("我的");
+    const keyword = source.ruleSearch?.checkKeyWord || "我的";
+    console.log(`[Main] Step: ${currentStep} with keyword: ${keyword}`);
+    const results = await engine.search(keyword);
     if (!results || results.length === 0) {
       throw new Error("Search found minimal results or failed");
     }
     currentStep = "TOC";
     const firstBook = results[0];
     if (!firstBook.url) throw new Error("First search result has no URL");
+    console.log(`[Main] Step: ${currentStep} for ${firstBook.name}`);
     const chapters = await engine.getToc(firstBook.url);
     if (!chapters || chapters.length === 0) {
       throw new Error("Table of Contents is empty");
@@ -40607,6 +40576,7 @@ electron.ipcMain.handle("source:check", async (event, source) => {
     currentStep = "Content";
     const firstChapter = chapters[0];
     if (!firstChapter.url) throw new Error("First chapter has no URL");
+    console.log(`[Main] Step: ${currentStep} for chapter: ${firstChapter.name}`);
     const content = await engine.getContent(firstChapter.url);
     if (!content || content.length < 50) {
       throw new Error("Content too short or empty");
@@ -40618,11 +40588,11 @@ electron.ipcMain.handle("source:check", async (event, source) => {
       message: `OK: ${results.length} books, ${chapters.length} chapters`
     };
   } catch (e) {
-    console.error("[Main] Source Check Failed:", e);
+    console.error(`[Main] Source Check Failed at [${currentStep}]:`, e);
     return {
       status: "invalid",
       latency: 0,
-      message: `${e.message || e}`
+      message: `[${currentStep}] ${e.message || e}`
     };
   }
 });

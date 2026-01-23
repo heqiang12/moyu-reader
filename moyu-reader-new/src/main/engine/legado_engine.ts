@@ -21,7 +21,11 @@ export class LegadoEngine {
         this.mockAdapter = handler;
     }
 
-    private async fetchPage(url: string, options: AxiosRequestConfig = {}): Promise<string> {
+    private async fetchPage(url: string, options: AxiosRequestConfig & { charset?: string } = {}): Promise<string> {
+        // Cleanup URL
+        url = url.trim().replace(/\?&/g, '?');
+        url = url.replace(/([^:])\/\//g, '$1/');
+        
         console.log(`[Engine] fetchPage: ${url}`);
         
         if (this.mockAdapter) {
@@ -32,89 +36,11 @@ export class LegadoEngine {
             }
         }
 
-        // Dynamic import to support both Node scripts (debugging) and Electron Main
-        let net: any;
-        try {
-            const electron = require('electron');
-            net = electron.net;
-        } catch (e) {
-            console.warn('[Engine] electron.net not available, falling back to axios');
-        }
-
-        if (!net) {
-             // Fallback for debug scripts
-             return this.fetchPageAxios(url, options);
-        }
-
-        return new Promise((resolve, reject) => {
-            const method = options.method || 'GET';
-            const request = net.request({
-                method,
-                url,
-                redirect: 'follow'
-            });
-
-            // Default Headers (Mimic Browser)
-            request.setHeader('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-            if (!options.headers?.['Referer']) {
-               // Logic to set referer? Or default?
-               // net.request manages some headers.
-            }
-            
-            if (options.headers) {
-                for (const [key, value] of Object.entries(options.headers)) {
-                    if (value) request.setHeader(key, value as string);
-                }
-            }
-
-            // Auto-fix Content-Type for POST
-            if (method === 'POST' && !request.getHeader('Content-Type')) {
-                request.setHeader('Content-Type', 'application/x-www-form-urlencoded');
-            }
-
-            request.on('response', (response: any) => {
-                const chunks: Buffer[] = [];
-                response.on('data', (chunk: Buffer) => chunks.push(chunk));
-                response.on('end', () => {
-                    const buffer = Buffer.concat(chunks);
-                    let charset = 'utf-8';
-                    const contentType = response.headers['content-type'];
-                    if (contentType && Array.isArray(contentType) && contentType[0].includes('charset=')) {
-                        charset = contentType[0].split('charset=')[1].trim();
-                    } else if (typeof contentType === 'string' && contentType.includes('charset=')) {
-                        charset = contentType.split('charset=')[1].trim();
-                    }
-
-                    // Heuristic
-                   if (url.includes('80zw') || url.includes('qiushu') || (this.source.bookSourceUrl && this.source.bookSourceUrl.includes('80zw'))) {
-                        charset = 'gbk';
-                    }
-
-                    let decoded: string;
-                    if (/gbk|gb2312/i.test(charset)) {
-                        decoded = iconv.decode(buffer, 'gbk');
-                    } else {
-                        decoded = buffer.toString();
-                    }
-                    console.log(`[Engine] Response Length: ${decoded.length}`);
-                    resolve(decoded);
-                });
-            });
-
-            request.on('error', (error: any) => {
-                console.error(`[Engine] Net Error: ${error.message}`);
-                reject(error);
-            });
-
-            if (options.data) {
-                request.write(options.data);
-            }
-            
-            request.end();
-        });
+        // Force Axios for consistency with scripts and correct header handling
+        return this.fetchPageAxios(url, options);
     }
 
-    private async fetchPageAxios(url: string, options: AxiosRequestConfig): Promise<string> {
+    private async fetchPageAxios(url: string, options: AxiosRequestConfig & { charset?: string }): Promise<string> {
         // ... (Existing Axios Logic for fallback) ...
         const headers: any = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
@@ -135,21 +61,25 @@ export class LegadoEngine {
                 validateStatus: () => true, 
             });
 
-            let charset = 'utf-8';
+            let charset = options.charset || 'utf-8';
             const contentType = response.headers['content-type'];
-            if (contentType && contentType.includes('charset=')) {
-                charset = contentType.split('charset=')[1].trim();
+            if (!options.charset || options.charset.toLowerCase() === 'utf-8') {
+                if (contentType && contentType.includes('charset=')) {
+                    charset = contentType.split('charset=')[1].trim();
+                }
             }
-            // Heuristic (Exclude WAP which is UTF-8)
-            if ((url.includes('80zw') || url.includes('qiushu')) && !url.includes('wap.80zw')) {
-                charset = 'gbk';
+            if (charset.toLowerCase() === 'utf-8') {
+                if ((url.includes('80zw') && !url.includes('wap')) || url.includes('qiushu') || url.includes('qbtr')) {
+                    charset = 'gbk';
+                }
             }
+            
             if (/gbk|gb2312/i.test(charset)) {
                 return iconv.decode(response.data, 'gbk');
             }
-            return response.data.toString();
-        } catch (e) {
-            console.error(`[Engine] Axios Error: ${e}`);
+            return Buffer.from(response.data).toString('utf8');
+        } catch (e: any) {
+            console.error(`[Engine] Axios Error: ${e.message}`);
             return '';
         }
     }
@@ -215,7 +145,7 @@ export class LegadoEngine {
         if (ruleStr.startsWith('@css:')) {
             cssRule = ruleStr.substring(5);
         }
-        return this.parseCss(context, cssRule);
+        return this.parseCss(item, cssRule);
     }
     
     // --- Specific Parsers ---
@@ -585,7 +515,11 @@ export class LegadoEngine {
             const context = {
                 key: keyword,
                 page: 1, // Default page 1 for search
-                java: java,
+                java: {
+                    ...java,
+                    ajax: async (u: string) => this.ajax(u),
+                    connect: async (u: string) => this.ajax(u)
+                },
                 source: {
                     getKey: () => this.source.bookSourceUrl
                 },
@@ -594,12 +528,8 @@ export class LegadoEngine {
                 }
             };
             
-            
             try {
                const result = await this.parseJs(context, jsCode); 
-               // parseJs returns string/string[]. We need to adapt it or use evalJs logic manually if parseJs is too limited.
-               // Actually parseJs creates a new function.
-               
                if (typeof result === 'string') {
                    // Check if result implies a JSON config: "url, {options}"
                    const jsonMatch = result.match(/(.+?),\s*(\{.*\})/);
@@ -614,7 +544,7 @@ export class LegadoEngine {
                    } else {
                        url = result;
                    }
-               } else if (typeof result === 'object') { // Should not happen with parseJs signature, but let's be safe if we change it
+               } else if (typeof result === 'object') {
                    const r = result as any;
                    url = r.url || url;
                    method = r.method || method;
@@ -626,37 +556,42 @@ export class LegadoEngine {
             }
         }
         
-        // 1b. Check for legacy JSON config "url,{json}" (if not handled by JS above or JS returned comma string)
-        if (url.includes(',{')) {
-            const splitIndex = url.indexOf(',{');
-            const urlPart = url.substring(0, splitIndex);
-            const jsonPart = url.substring(splitIndex + 1);
-            try {
-                const config = JSON.parse(jsonPart);
-                url = urlPart;
-                method = config.method || method; // Preserve if set by JS
-                body = config.body || body;
-                headers = {...headers, ...config.headers};
-            } catch (e) {
-                console.error('Failed to parse searchUrl JSON', e);
-            }
-        }
+        // 1b. Check for legacy JSON config "url,{json}"
+        const urlConfig = this.parseUrlConfig(url);
+        url = urlConfig.url;
+        method = urlConfig.method;
+        body = urlConfig.body || body;
+        headers = { ...headers, ...urlConfig.headers };
+        const explicitCharset = urlConfig.charset;
         
-        // Replace placeholders
+        // Final Clean URL & Resolve Path
         if (!url.startsWith('http')) {
-             if (this.source.bookSourceUrl.endsWith('/') && url.startsWith('/')) {
-                 url = this.source.bookSourceUrl + url.substring(1);
-             } else if (!this.source.bookSourceUrl.endsWith('/') && !url.startsWith('/')) {
-                 url = this.source.bookSourceUrl + '/' + url;
-             } else {
-                 url = this.source.bookSourceUrl + url;
-             }
+            const baseUrl = this.source.bookSourceUrl.replace(/\/$/, '');
+            const urlPath = url.startsWith('/') ? url : '/' + url;
+            url = baseUrl + urlPath;
         }
-        url = url.replace('{{key}}', encodeURIComponent(keyword)); 
+        // Remove redundant slashes in double slash patterns but keep https://
+        url = url.replace(/([^:])\/\//g, '$1/');
+        // Fix ?& to ?
+        url = url.replace(/\?&/g, '?');
+
+        let searchCharset = 'utf-8';
+        if (explicitCharset) {
+            searchCharset = explicitCharset.toLowerCase();
+        } else if (this.source.searchUrl?.toLowerCase().includes('charset=gbk') || 
+            this.source.searchUrl?.toLowerCase().includes('charset=gb2312') ||
+            this.source.bookSourceUrl.includes('80zw') || 
+            this.source.bookSourceUrl.includes('qiushu')) {
+            searchCharset = 'gbk';
+        }
+
+        const encodedKey = /gbk|gb2312/i.test(searchCharset) ? 
+            Array.from(iconv.encode(keyword, 'gbk')).map(b => '%' + b.toString(16).toUpperCase().padStart(2, '0')).join('') : 
+            encodeURIComponent(keyword);
+
+        url = url.replace('{{key}}', encodedKey); 
         
         if (body) {
-             const buf = iconv.encode(keyword, 'gbk');
-             const encodedKey = Array.from(buf).map(b => '%' + b.toString(16).toUpperCase().padStart(2, '0')).join('');
              body = body.replace('{{key}}', encodedKey);
         }
         
@@ -672,13 +607,14 @@ export class LegadoEngine {
             ...headers
         };
         if (method === 'POST' && !finalHeaders['Content-Type']) {
-            finalHeaders['Content-Type'] = 'application/x-www-form-urlencoded; charset=gbk';
+            finalHeaders['Content-Type'] = `application/x-www-form-urlencoded; charset=${searchCharset}`;
         }
 
         const html = await this.fetchPage(url, {
             method: method,
             data: body,
-            headers: finalHeaders
+            headers: finalHeaders,
+            charset: searchCharset
         });
 
         // 2. Parse List
@@ -701,12 +637,10 @@ export class LegadoEngine {
                     try {
                         const trimmed = html.trim();
                         if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
-                             const json = JSON.parse(html);
+                             const json = JSON.parse(trimmed);
                              isJson = true;
-                             // Heuristic: If strict JSON rule or implicit default
                              let rule = listRule;
                              if (rule.startsWith('@json:')) rule = rule.substring(6);
-                             // If it starts with $. or just alphanumeric properties
                              if (!rule.startsWith('$.') && !rule.startsWith('@')) {
                                  rule = '$.' + rule;
                              }
@@ -766,6 +700,11 @@ export class LegadoEngine {
         return books;
     }
     
+    public async ajax(url: string) {
+        const { url: u, method, body, headers } = this.parseUrlConfig(url);
+        return await this.fetchPage(u, { method, data: body, headers });
+    }
+
     private createJavaContext() {
         return {
             put: (k: string, v: any) => { (this as any)[k] = v; return v; },
@@ -775,33 +714,14 @@ export class LegadoEngine {
                 return crypto.createHash('md5').update(str).digest('hex');
             },
             log: console.log,
-            ajax: async (url: string) => {
-                const { url: u, method, body, headers } = this.parseUrlConfig(url);
-                return await this.fetchPage(u, { method, data: body, headers });
-            },
+            ajax: async (url: string) => this.ajax(url),
             connect: async (url: string) => {
-                 // Simplified connect - same as ajax for now
-                const { url: u, method, body, headers } = this.parseUrlConfig(url);
+                const u = url;
                 return {
-                    body: () => {
-                         // This is tricky. connect().body() implies sync return? 
-                         // But we replaced java.connect() with await java.connect().
-                         // So it returns THIS object.
-                         // But if caller does .body().text()?
-                         // We can't make .text() async if the script doesn't expect it.
-                         // BUT Legado java.connect(url) returns Connection object.
-                         // Connection.execute().body() ...
-                         // This is hard to mock async if chain is sync.
-                         // Hopefully source uses simple ajax(url).
-                         // For now throw error or return promise-like object?
-                         // If script is await-transformed: 
-                         // await java.connect(url) -> returns Obj.
-                         // Obj.body() -> returns Obj. 
-                         // If any method does IO, it won't work.
-                         // Fortunately 阅读助手 uses java.ajax(url).
-                         return "Not Implemented";
-                    }
-                }
+                    body: () => ({
+                        text: async () => await this.ajax(u)
+                    })
+                };
             }
         };
     }
@@ -811,6 +731,7 @@ export class LegadoEngine {
          let headers = {};
          let body = undefined;
          let url = urlStr;
+         let charset: string | undefined = undefined;
 
          if (urlStr.includes(',{')) {
             const splitIndex = urlStr.indexOf(',{');
@@ -822,14 +743,15 @@ export class LegadoEngine {
                 method = config.method || method;
                 body = config.body;
                 headers = config.headers || {};
+                charset = config.charset;
             } catch (e) { console.error('URL Config Error', e); }
          }
-         return { url, method, body, headers };
+         return { url, method, body, headers, charset };
     }
 
     async getToc(bookUrl: string): Promise<ChapterItem[]> {
          // 1. Initial Fetch (Book Info Page)
-         let { url, method, body, headers } = this.parseUrlConfig(bookUrl);
+         let { url, method, body, headers, charset: detailCharset } = this.parseUrlConfig(bookUrl);
 
          // Resolve relative URL
          if (!url.startsWith('http')) {
@@ -837,7 +759,7 @@ export class LegadoEngine {
          }
          console.log(`[Engine] calling getToc with resolved URL: "${url}"`);
          
-         let html = await this.fetchPage(url, { method, data: body, headers });
+         let html = await this.fetchPage(url, { method, data: body, headers, charset: detailCharset });
 
          // 2. Check for ruleBookInfo.tocUrl redirection
          if (this.source.ruleBookInfo?.tocUrl) {
@@ -858,13 +780,6 @@ export class LegadoEngine {
               if (this.source.ruleBookInfo.init) {
                   try {
                       if (!this.source.ruleBookInfo.init.startsWith('@')) {
-                           // Simple rule (JSONPath or CSS)
-                           // Reuse parseRule logic or manual JSONPath?
-                           // parseRule handles it if we pass it correctly.
-                           // But parseRule returns string/array. We want Object.
-                           // If JSONPath allows returning object? Yes.
-                           // But parseRule flattens to string/array of strings usually for fields.
-                           // For 'init', we want the RAW object.
                            let initPath = this.source.ruleBookInfo.init;
                            if (!initPath.startsWith('$.') && !initPath.startsWith('@')) {
                                initPath = '$.' + initPath;
@@ -898,7 +813,7 @@ export class LegadoEngine {
                         nextUrl = this.source.bookSourceUrl + (nextUrl.startsWith('/') ? '' : '/') + nextUrl;
                    }
                    console.log(`[Engine] Fetching Real TOC URL: ${nextUrl}`);
-                   html = await this.fetchPage(nextUrl, { method: cfg.method, data: cfg.body, headers: cfg.headers });
+                   html = await this.fetchPage(nextUrl, { method: cfg.method, data: cfg.body, headers: cfg.headers, charset: cfg.charset });
               }
          }
          
@@ -977,7 +892,7 @@ export class LegadoEngine {
     }
     
     async getContent(chapterUrl: string): Promise<string> {
-         let { url, method, body, headers } = this.parseUrlConfig(chapterUrl);
+         let { url, method, body, headers, charset } = this.parseUrlConfig(chapterUrl);
 
          if (!url.startsWith('http')) {
              url = this.source.bookSourceUrl + (url.startsWith('/') ? '' : '/') + url;
@@ -985,7 +900,7 @@ export class LegadoEngine {
          console.log(`[Engine] Fetching Content from ${url}`);
          
          
-         const html = await this.fetchPage(url, { method, data: body, headers });
+         const html = await this.fetchPage(url, { method, data: body, headers, charset });
          
          const contentRule = this.source.ruleContent?.content || '';
          let content = '';
