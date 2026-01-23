@@ -1,0 +1,17 @@
+{
+  appId: "com.moyu.reader",
+  productName: "Moyu Reader Pro Max",
+  directories: {
+    output: "release/${version}",
+  },
+  files: [
+    "dist/**/*",
+    "src/main/**/*",
+    "src/preload/**/*",
+    "scripts/**/*", // Include engine scripts
+    "package.json",
+  ],
+  win: {
+    target: "nsis",
+  },
+}
