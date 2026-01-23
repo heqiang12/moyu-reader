@@ -26,6 +26,7 @@ export interface RuleSearch {
   coverUrl?: string;
   bookUrl?: string;
   wordCount?: string;
+  checkKeyWord?: string;
 }
 
 export interface RuleBookInfo {

@@ -39830,6 +39830,7 @@ class LegadoEngine {
         headers,
         data: options.data,
         responseType: "arraybuffer",
+        timeout: 15e3,
         validateStatus: () => true
       });
       let charset = "utf-8";
@@ -39837,7 +39838,7 @@ class LegadoEngine {
       if (contentType && contentType.includes("charset=")) {
         charset = contentType.split("charset=")[1].trim();
       }
-      if (url.includes("80zw") || url.includes("qiushu") || this.source.bookSourceUrl && this.source.bookSourceUrl.includes("80zw")) {
+      if ((url.includes("80zw") || url.includes("qiushu")) && !url.includes("wap.80zw")) {
         charset = "gbk";
       }
       if (/gbk|gb2312/i.test(charset)) {
@@ -39855,20 +39856,39 @@ class LegadoEngine {
   /**
    * Master Rule Dispatcher
    */
-  parseRule(context, ruleStr) {
+  async parseRule(context, ruleStr) {
     if (!ruleStr) return "";
+    if (ruleStr.includes("{{") && ruleStr.includes("}}")) {
+      const matches = ruleStr.match(/{{(.*?)}}/g) || [];
+      for (const match of matches) {
+        const rule = match.substring(2, match.length - 2);
+        try {
+          const val2 = await this.parseRule(context, rule);
+          const valStr = Array.isArray(val2) ? val2.join("") : String(val2);
+          ruleStr = ruleStr.replace(match, valStr);
+        } catch (e) {
+        }
+      }
+    }
+    const item = context && context.result !== void 0 && context.java ? context.result : context;
+    const isCheerio2 = item && (item.cheerio !== void 0 || typeof item.html === "function" || typeof item === "function" || // Cheerio function
+    Array.isArray(item) && item.length > 0 && item[0] && typeof item[0].html === "function");
+    if (!isCheerio2 && typeof item === "object" && item !== null && (!ruleStr.startsWith("@") || ruleStr.startsWith("@json:") || ruleStr.startsWith("$."))) {
+      const rule = ruleStr.startsWith("@json:") ? ruleStr.substring(6) : ruleStr;
+      return this.parseJson(item, rule);
+    }
     if (ruleStr.startsWith("@xpath:")) {
-      return this.parseXpath(context, ruleStr.substring(7));
+      return this.parseXpath(item, ruleStr.substring(7));
     }
     if (ruleStr.startsWith("//")) {
-      return this.parseXpath(context, ruleStr);
+      return this.parseXpath(item, ruleStr);
     }
     if (ruleStr.startsWith("@json:") || ruleStr.startsWith("$.")) {
       const rule = ruleStr.startsWith("@json:") ? ruleStr.substring(6) : ruleStr;
-      return this.parseJson(context, rule);
+      return this.parseJson(item, rule);
     }
     if (ruleStr.startsWith("@js:")) {
-      return this.parseJs(context, ruleStr.substring(4));
+      return await this.parseJs(context, ruleStr.substring(4));
     }
     let cssRule = ruleStr;
     if (ruleStr.startsWith("@css:")) {
@@ -40005,22 +40025,115 @@ class LegadoEngine {
       return "";
     }
   }
-  parseJs(context, script) {
+  injectImplicitReturn(script) {
+    const lines = script.trim().split("\n");
+    if (lines.length === 0) return script;
+    let lastLineIndex = lines.length - 1;
+    while (lastLineIndex >= 0 && !lines[lastLineIndex].trim()) {
+      lastLineIndex--;
+    }
+    if (lastLineIndex < 0) return script;
+    const lastLine = lines[lastLineIndex];
+    const trimmedLast = lastLine.trim();
+    if (!/^(var|let|const|if|for|while|do|try|throw|return|function|class|switch|case|default|break|continue|debugger)\b/.test(trimmedLast)) {
+      lines[lastLineIndex] = "return " + lastLine;
+    }
+    return lines.join("\n");
+  }
+  getJavaMock() {
+    const crypto = require("crypto");
+    class MockCipher {
+      key;
+      iv;
+      algo;
+      constructor(algo) {
+        this.algo = algo;
+      }
+      init(mode, keyObj, ivObj) {
+        this.key = keyObj.key;
+        this.iv = ivObj.iv;
+      }
+      doFinal(data2) {
+        const cipher = crypto.createDecipheriv("aes-128-cbc", Buffer.from(this.key), Buffer.from(this.iv));
+        cipher.setAutoPadding(true);
+        let decrypted = cipher.update(Buffer.from(data2));
+        decrypted = Buffer.concat([decrypted, cipher.final()]);
+        return decrypted.toString("utf8");
+      }
+    }
+    class JavaImporter {
+      constructor() {
+        this.importPackage = () => {
+        };
+        this.Base64 = {
+          getDecoder: () => ({
+            decode: (str) => Buffer.from(str, "base64")
+          })
+        };
+        this.SecretKeySpec = (key, algo) => ({ key, algo });
+        this.IvParameterSpec = (iv) => ({ iv });
+        this.Cipher = {
+          getInstance: (transform) => new MockCipher(transform)
+        };
+        this.Arrays = {
+          copyOfRange: (arr, from, to) => {
+            const buf = Buffer.from(arr);
+            return buf.slice(from, to);
+          }
+        };
+        this.String = function(item) {
+          const str = String(item);
+          const wrapper2 = new String(str);
+          wrapper2.getBytes = (charset) => {
+            const encoding = charset ? charset.replace("UTF-8", "utf8").toLowerCase() : "utf8";
+            return Buffer.from(str, encoding);
+          };
+          return wrapper2;
+        };
+        this.Packages = {};
+      }
+    }
+    return JavaImporter;
+  }
+  async parseJs(context, script) {
     try {
-      const result = context;
-      const java2 = {
-        log: console.log,
-        ajax: (url) => {
-          console.log("Mock Ajax:", url);
-          return "";
+      const page = context && context.page ? context.page : 1;
+      const key = context && context.key ? context.key : "";
+      let finalScript = script;
+      const matches = finalScript.match(/{{(.*?)}}/g) || [];
+      for (const match of matches) {
+        const rule = match.substring(2, match.length - 2);
+        try {
+          const ctx = { result: context.result !== void 0 ? context.result : context, java: context.java };
+          const val2 = await this.parseRule(ctx, rule);
+          const valStr = Array.isArray(val2) ? val2.join("") : String(val2);
+          finalScript = finalScript.replace(match, valStr);
+        } catch (e) {
         }
-      };
-      const func = new Function("result", "java", `
-                try {
-                    ${script.includes("return") ? script : "return " + script}
-                } catch(e) { return null; }
+      }
+      finalScript = finalScript.replace(/java\.ajax\(/g, "await java.ajax(");
+      finalScript = finalScript.replace(/java\.connect\(/g, "await java.connect(");
+      finalScript = this.injectImplicitReturn(finalScript);
+      const result = context && context.result !== void 0 ? context.result : context;
+      const java2 = context && context.java ? context.java : this.createJavaContext();
+      const source = context && context.source ? context.source : this.source;
+      const cookie = context && context.cookie ? context.cookie : { removeCookie: () => {
+      } };
+      const baseUrl = context && context.baseUrl ? context.baseUrl : this.source.bookSourceUrl;
+      const JavaImporter = this.getJavaMock();
+      const Packages = { java: { lang: {}, util: {} }, javax: { crypto: {} } };
+      const runner = new Function("result", "java", "source", "cookie", "page", "key", "JavaImporter", "Packages", "baseUrl", `
+                return (async () => {
+                    try {
+                        ${finalScript}
+                    } catch(e) {
+                        java.log('JS Eval Error: ' + e.message);
+                        java.log('Script: ' + ${JSON.stringify(finalScript)});
+                        return null;
+                    }
+                })();
             `);
-      const output = func(result, java2);
+      const output = await runner(result, java2, source, cookie, page, key, JavaImporter, Packages, baseUrl);
       return output === null ? "" : output;
     } catch (error) {
       console.error(`[Engine] JS Error: ${error}`);
@@ -40046,9 +40159,65 @@ class LegadoEngine {
     } catch (e) {
       console.error("[Engine] Warmup failed (ignoring):", e);
     }
-    let url = this.source.searchUrl || "";
+    if (!this.source.searchUrl) return [];
+    let url = (this.source.searchUrl || "").trim();
     let method = "GET";
-    let body = null;
+    let body = "";
+    let headers = {};
+    const java2 = {
+      put: (k, v) => {
+        this[k] = v;
+        return v;
+      },
+      get: (k) => this[k],
+      md5Encode: (str) => {
+        const crypto = require("crypto");
+        return crypto.createHash("md5").update(str).digest("hex");
+      },
+      log: console.log
+    };
+    if (url.startsWith("@js:") || url.startsWith("<js>")) {
+      const jsCode = url.substring(url.indexOf(":") + 1);
+      const context = {
+        key: keyword,
+        page: 1,
+        // Default page 1 for search
+        java: java2,
+        source: {
+          getKey: () => this.source.bookSourceUrl
+        },
+        cookie: {
+          removeCookie: () => {
+          }
+        }
+      };
+      try {
+        const result = await this.parseJs(context, jsCode);
+        if (typeof result === "string") {
+          const jsonMatch = result.match(/(.+?),\s*(\{.*\})/);
+          if (jsonMatch) {
+            url = jsonMatch[1];
+            try {
+              const options = JSON.parse(jsonMatch[2]);
+              method = options.method || method;
+              body = options.body || body;
+              headers = options.headers || headers;
+            } catch (e) {
+            }
+          } else {
+            url = result;
+          }
+        } else if (typeof result === "object") {
+          const r = result;
+          url = r.url || url;
+          method = r.method || method;
+          body = r.body || body;
+          headers = r.headers || headers;
+        }
+      } catch (e) {
+        console.error("[Engine] JS Search URL Error:", e);
+      }
+    }
     if (url.includes(",{")) {
       const splitIndex = url.indexOf(",{");
       const urlPart = url.substring(0, splitIndex);
@@ -40056,14 +40225,21 @@ class LegadoEngine {
       try {
         const config = JSON.parse(jsonPart);
         url = urlPart;
-        method = config.method || "GET";
-        body = config.body || "";
+        method = config.method || method;
+        body = config.body || body;
+        headers = { ...headers, ...config.headers };
       } catch (e) {
         console.error("Failed to parse searchUrl JSON", e);
       }
     }
     if (!url.startsWith("http")) {
-      url = this.source.bookSourceUrl + url;
+      if (this.source.bookSourceUrl.endsWith("/") && url.startsWith("/")) {
+        url = this.source.bookSourceUrl + url.substring(1);
+      } else if (!this.source.bookSourceUrl.endsWith("/") && !url.startsWith("/")) {
+        url = this.source.bookSourceUrl + "/" + url;
+      } else {
+        url = this.source.bookSourceUrl + url;
+      }
     }
     url = url.replace("{{key}}", encodeURIComponent(keyword));
     if (body) {
@@ -40075,12 +40251,17 @@ class LegadoEngine {
       url += (url.includes("?") ? "&" : "?") + "t=" + Date.now();
     }
     console.log(`[Engine] Fetching ${method} ${url}`);
+    const finalHeaders = {
+      "Referer": this.source.bookSourceUrl,
+      ...headers
+    };
+    if (method === "POST" && !finalHeaders["Content-Type"]) {
+      finalHeaders["Content-Type"] = "application/x-www-form-urlencoded; charset=gbk";
+    }
     const html2 = await this.fetchPage(url, {
       method,
       data: body,
-      headers: {
-        "Content-Type": method === "POST" ? "application/x-www-form-urlencoded; charset=gbk" : void 0
-      }
+      headers: finalHeaders
     });
     const listRule = this.source.ruleSearch?.bookList;
     const books = [];
@@ -40093,50 +40274,167 @@ class LegadoEngine {
           const nodes = xpathExports.select(rule, doc);
           if (Array.isArray(nodes)) items = nodes;
           else if (nodes) items = [nodes];
-        } else if (listRule.startsWith("$.") || listRule.startsWith("@json:")) {
-          const rule = listRule.startsWith("@json:") ? listRule.substring(6) : listRule;
-          const json = JSON.parse(html2);
-          const result = JSONPath({ path: rule, json, wrap: false });
-          if (Array.isArray(result)) items = result;
-          else if (result) items = [result];
         } else {
-          let val2 = listRule;
-          if (val2.startsWith("@css:")) val2 = val2.substring(5);
-          const $2 = load(html2);
-          const selection = $2(val2);
-          items = selection.toArray().map((el) => $2(el));
+          let isJson = false;
+          try {
+            const trimmed = html2.trim();
+            if (trimmed.startsWith("{") && trimmed.endsWith("}") || trimmed.startsWith("[") && trimmed.endsWith("]")) {
+              const json = JSON.parse(html2);
+              isJson = true;
+              let rule = listRule;
+              if (rule.startsWith("@json:")) rule = rule.substring(6);
+              if (!rule.startsWith("$.") && !rule.startsWith("@")) {
+                rule = "$." + rule;
+              }
+              const result = JSONPath({ path: rule, json, wrap: false });
+              if (Array.isArray(result)) items = result;
+              else if (result) items = [result];
+            }
+          } catch (e) {
+          }
+          if (!isJson) {
+            let val2 = listRule;
+            if (val2.startsWith("@css:")) val2 = val2.substring(5);
+            const $2 = load(html2);
+            const selection = $2(val2);
+            items = selection.toArray().map((el) => $2(el));
+          }
         }
       }
     } catch (e) {
       console.error("List Parsing Error", e);
     }
-    console.log(`[Debug] Found ${items.length} items.`);
-    const mapRule = (context, rule) => {
+    if (items.length === 0) {
+      console.log(`[Debug] Found 0 items. Response preview: ${html2.substring(0, 500)}`);
+    } else {
+      console.log(`[Debug] Found ${items.length} items.`);
+    }
+    const mapRule = async (item, rule) => {
       if (!rule) return "";
-      const val2 = this.parseRule(context, rule);
+      const ruleContext = {
+        result: item,
+        java: java2
+        // The java object from search scope
+      };
+      const val2 = await this.parseRule(ruleContext, rule);
       return Array.isArray(val2) ? val2.join(" ") : val2;
     };
-    items.forEach((item) => {
+    for (const item of items) {
       try {
         books.push({
-          name: String(mapRule(item, this.source.ruleSearch?.name)),
-          author: String(mapRule(item, this.source.ruleSearch?.author)),
-          url: String(mapRule(item, this.source.ruleSearch?.bookUrl)),
-          cover: String(mapRule(item, this.source.ruleSearch?.coverUrl)),
-          latestChapter: String(mapRule(item, this.source.ruleSearch?.lastChapter))
+          name: String(await mapRule(item, this.source.ruleSearch?.name)),
+          author: String(await mapRule(item, this.source.ruleSearch?.author)),
+          url: String(await mapRule(item, this.source.ruleSearch?.bookUrl)),
+          cover: String(await mapRule(item, this.source.ruleSearch?.coverUrl)),
+          latestChapter: String(await mapRule(item, this.source.ruleSearch?.lastChapter))
         });
       } catch (e) {
         console.error("Error parsing book item:", e);
       }
-    });
+    }
     return books;
   }
-  async getToc(bookUrl) {
-    if (!bookUrl.startsWith("http")) {
-      bookUrl = this.source.bookSourceUrl + (bookUrl.startsWith("/") ? "" : "/") + bookUrl;
+  createJavaContext() {
+    return {
+      put: (k, v) => {
+        this[k] = v;
+        return v;
+      },
+      get: (k) => this[k],
+      md5Encode: (str) => {
+        const crypto = require("crypto");
+        return crypto.createHash("md5").update(str).digest("hex");
+      },
+      log: console.log,
+      ajax: async (url) => {
+        const { url: u, method, body, headers } = this.parseUrlConfig(url);
+        return await this.fetchPage(u, { method, data: body, headers });
+      },
+      connect: async (url) => {
+        const { url: u, method, body, headers } = this.parseUrlConfig(url);
+        return {
+          body: () => {
+            return "Not Implemented";
+          }
+        };
+      }
+    };
+  }
+  parseUrlConfig(urlStr) {
+    let method = "GET";
+    let headers = {};
+    let body = void 0;
+    let url = urlStr;
+    if (urlStr.includes(",{")) {
+      const splitIndex = urlStr.indexOf(",{");
+      const urlPart = urlStr.substring(0, splitIndex);
+      const jsonPart = urlStr.substring(splitIndex + 1);
+      try {
+        const config = JSON.parse(jsonPart);
+        url = urlPart;
+        method = config.method || method;
+        body = config.body;
+        headers = config.headers || {};
+      } catch (e) {
+        console.error("URL Config Error", e);
+      }
     }
-    console.log(`[Engine] calling getToc with resolved URL: "${bookUrl}"`);
-    const html2 = await this.fetchPage(bookUrl);
+    return { url, method, body, headers };
+  }
+  async getToc(bookUrl) {
+    let { url, method, body, headers } = this.parseUrlConfig(bookUrl);
+    if (!url.startsWith("http")) {
+      url = this.source.bookSourceUrl + (url.startsWith("/") ? "" : "/") + url;
+    }
+    console.log(`[Engine] calling getToc with resolved URL: "${url}"`);
+    let html2 = await this.fetchPage(url, { method, data: body, headers });
+    if (this.source.ruleBookInfo?.tocUrl) {
+      console.log("[Engine] Resolving separate TOC URL...");
+      let context = html2;
+      try {
+        const trimmed = html2.trim();
+        if (trimmed.startsWith("{") && trimmed.endsWith("}") || trimmed.startsWith("[") && trimmed.endsWith("]")) {
+          context = JSON.parse(html2);
+        } else {
+          context = load(html2);
+        }
+      } catch (e) {
+      }
+      const java2 = this.createJavaContext();
+      if (this.source.ruleBookInfo.init) {
+        try {
+          if (!this.source.ruleBookInfo.init.startsWith("@")) {
+            let initPath = this.source.ruleBookInfo.init;
+            if (!initPath.startsWith("$.") && !initPath.startsWith("@")) {
+              initPath = "$." + initPath;
+            }
+            if (initPath.startsWith("$.")) {
+              const initRes = JSONPath({ path: initPath, json: context, wrap: false });
+              if (initRes) context = initRes;
+            }
+          }
+        } catch (e) {
+          console.error("Init Rule Error", e);
+        }
+      }
+      if (context && typeof context === "object" && context.id) {
+        java2.put("bid", context.id);
+      } else {
+        const bidMatch = bookUrl.match(/[?&]id=(\d+)/);
+        if (bidMatch) java2.put("bid", bidMatch[1]);
+      }
+      const ctx = { result: context, java: java2, baseUrl: bookUrl };
+      const tocUrlRaw = String(await this.parseRule(ctx, this.source.ruleBookInfo.tocUrl));
+      if (tocUrlRaw && tocUrlRaw !== bookUrl) {
+        const cfg = this.parseUrlConfig(tocUrlRaw);
+        let nextUrl = cfg.url;
+        if (!nextUrl.startsWith("http")) {
+          nextUrl = this.source.bookSourceUrl + (nextUrl.startsWith("/") ? "" : "/") + nextUrl;
+        }
+        console.log(`[Engine] Fetching Real TOC URL: ${nextUrl}`);
+        html2 = await this.fetchPage(nextUrl, { method: cfg.method, data: cfg.body, headers: cfg.headers });
+      }
+    }
     const listRule = this.source.ruleToc?.chapterList;
     const chapters = [];
     let items = [];
@@ -40147,58 +40445,98 @@ class LegadoEngine {
           const doc = new domParserExports.DOMParser().parseFromString(html2, "text/html");
           const nodes = xpathExports.select(rule, doc);
           items = Array.isArray(nodes) ? nodes : [nodes];
-        } else if (listRule.startsWith("$.") || listRule.startsWith("@json:")) {
-          const rule = listRule.startsWith("@json:") ? listRule.substring(6) : listRule;
-          const json = JSON.parse(html2);
-          const result = JSONPath({ path: rule, json, wrap: false });
-          items = Array.isArray(result) ? items.concat(result) : items.concat([result]);
         } else {
-          let css2 = listRule;
-          if (css2.startsWith("@css:")) css2 = css2.substring(5);
-          css2 = css2.replace(/id\./g, "#").replace(/class\./g, ".").replace(/@/g, " ");
-          const $2 = load(html2);
-          items = $2(css2).toArray().map((el) => $2(el));
+          let isJson = false;
+          try {
+            const trimmed = html2.trim();
+            if (trimmed.startsWith("{") && trimmed.endsWith("}") || trimmed.startsWith("[") && trimmed.endsWith("]")) {
+              const json = JSON.parse(html2);
+              isJson = true;
+              let rule = listRule;
+              if (rule.startsWith("@json:")) rule = rule.substring(6);
+              if (!rule.startsWith("$.") && !rule.startsWith("@")) {
+                rule = "$." + rule;
+              }
+              const result = JSONPath({ path: rule, json, wrap: false });
+              items = Array.isArray(result) ? items.concat(result) : items.concat([result]);
+            }
+          } catch (e) {
+          }
+          if (!isJson) {
+            let css2 = listRule;
+            if (css2.startsWith("@css:")) css2 = css2.substring(5);
+            css2 = css2.replace(/id\./g, "#").replace(/class\./g, ".").replace(/@/g, " ");
+            const $2 = load(html2);
+            items = $2(css2).toArray().map((el) => $2(el));
+          }
         }
       }
     } catch (e) {
       console.error("TOC List Error", e);
     }
+    items = items.filter((i) => i !== void 0 && i !== null);
     console.log(`[Debug] getToc found ${items.length} items.`);
-    const mapRule = (context, rule) => {
+    console.log(`[Debug] HTML preview: ${html2.substring(0, 200)}`);
+    if (items.length > 0) {
+      const str = JSON.stringify(items[0]);
+      console.log("[Debug] Item 0:", str ? str.substring(0, 200) : "undefined");
+    }
+    const mapRule = async (context, rule) => {
       if (!rule) return "";
-      const val2 = this.parseRule(context, rule);
+      const val2 = await this.parseRule(context, rule);
       return Array.isArray(val2) ? val2.join(" ") : val2;
     };
-    items.forEach((item) => {
-      const name2 = String(mapRule(item, this.source.ruleToc?.chapterName)).trim();
-      const url = String(mapRule(item, this.source.ruleToc?.chapterUrl));
-      if (name2 && url) {
-        chapters.push({ name: name2, url, isVip: false });
+    for (const item of items) {
+      const name2 = String(await mapRule(item, this.source.ruleToc?.chapterName)).trim();
+      const url2 = String(await mapRule(item, this.source.ruleToc?.chapterUrl));
+      if (name2 && url2) {
+        chapters.push({ name: name2, url: url2, isVip: false });
       }
-    });
+    }
     return chapters;
   }
   async getContent(chapterUrl) {
-    if (!chapterUrl.startsWith("http")) {
-      chapterUrl = this.source.bookSourceUrl + chapterUrl;
+    let { url, method, body, headers } = this.parseUrlConfig(chapterUrl);
+    if (!url.startsWith("http")) {
+      url = this.source.bookSourceUrl + (url.startsWith("/") ? "" : "/") + url;
     }
-    console.log(`[Engine] Fetching Content from ${chapterUrl}`);
-    const html2 = await this.fetchPage(chapterUrl);
-    const $2 = load(html2);
+    console.log(`[Engine] Fetching Content from ${url}`);
+    const html2 = await this.fetchPage(url, { method, data: body, headers });
     const contentRule = this.source.ruleContent?.content || "";
-    let selector = contentRule.split("@")[0];
-    if (selector.startsWith("id.")) {
-      selector = "#" + selector.substring(3);
-    } else if (selector.startsWith("class.")) {
-      selector = "." + selector.substring(6);
+    let content = "";
+    let isJson = false;
+    try {
+      if (contentRule.startsWith("@js:")) {
+        const ctx = { result: html2, java: this.createJavaContext(), baseUrl: url };
+        content = String(await this.parseRule(ctx, contentRule));
+        isJson = true;
+      } else {
+        const trimmed = html2.trim();
+        if (trimmed.startsWith("{") && trimmed.endsWith("}") || trimmed.startsWith("[") && trimmed.endsWith("]")) {
+          const json = JSON.parse(html2);
+          isJson = true;
+          const ctx = { result: json, java: this.createJavaContext(), baseUrl: url };
+          content = String(await this.parseRule(ctx, contentRule));
+        }
+      }
+    } catch (e) {
     }
-    console.log(`[Debug] Content Selector: ${selector}`);
-    let content = $2(selector).html() || "";
-    content = content.replace(/<br\s*\/?>/gi, "\n");
-    if (this.source.ruleContent?.replaceRegex) {
-      const regexStr = this.source.ruleContent.replaceRegex.replace(/^##/, "");
-      const re = new RegExp(regexStr, "g");
-      content = content.replace(re, "");
+    if (!isJson) {
+      const $2 = load(html2);
+      let selector = contentRule.split("@")[0];
+      if (selector.startsWith("id.")) {
+        selector = "#" + selector.substring(3);
+      } else if (selector.startsWith("class.")) {
+        selector = "." + selector.substring(6);
+      }
+      console.log(`[Debug] Content Selector: ${selector}`);
+      content = $2(selector).html() || "";
+      content = content.replace(/<br\s*\/?>/gi, "\n");
+      if (this.source.ruleContent?.replaceRegex) {
+        const regexStr = this.source.ruleContent.replaceRegex.replace(/^##/, "");
+        const re = new RegExp(regexStr, "g");
+        content = content.replace(re, "");
+      }
     }
     return content;
   }
