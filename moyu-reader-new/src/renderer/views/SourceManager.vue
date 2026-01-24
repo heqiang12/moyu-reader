@@ -160,6 +160,21 @@ const toggleEnabled = async (source: BookSource) => {
     await saveSources();
 };
 
+const debugWaf = async (source: BookSource) => {
+    const url = source.bookSourceUrl;
+    if (!url) return alert('没有 URL');
+    // Basic formatting
+    const target = url.trim();
+    try {
+        console.log('Debugging WAF for:', target);
+        // @ts-ignore
+        const cookies = await window.electronAPI.debugBypass(target);
+        alert(`Bypass Success!\nCookies: ${cookies.substring(0, 50)}...`);
+    } catch (e: any) {
+        alert('Bypass Failed: ' + e.message);
+    }
+};
+
 </script>
 
 <template>
@@ -239,6 +254,9 @@ const toggleEnabled = async (source: BookSource) => {
 
             <!-- Actions -->
             <div class="flex items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button @click.stop="debugWaf(source)" title="Debug WAF (打开验证窗口)" class="p-2 text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition">
+                    🐛
+                </button>
                 <button @click.stop="checkSource(index)" title="全链路校验" class="p-2 text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition">
                     🔄
                 </button>

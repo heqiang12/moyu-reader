@@ -6,7 +6,7 @@ const stream = require("stream");
 const require$$1$2 = require("http");
 const require$$2$1 = require("https");
 const require$$0$3 = require("url");
-const require$$6$1 = require("fs");
+const fs = require("fs");
 const require$$8 = require("crypto");
 const http2 = require("http2");
 const require$$4$1 = require("assert");
@@ -21,6 +21,24 @@ const require$$0$7 = require("node:http");
 const require$$0$8 = require("node:https");
 const require$$0$9 = require("net");
 const vm = require("vm");
+function _interopNamespaceDefault(e) {
+  const n = Object.create(null, { [Symbol.toStringTag]: { value: "Module" } });
+  if (e) {
+    for (const k in e) {
+      if (k !== "default") {
+        const d = Object.getOwnPropertyDescriptor(e, k);
+        Object.defineProperty(n, k, d.get ? d : {
+          enumerable: true,
+          get: () => e[k]
+        });
+      }
+    }
+  }
+  n.default = e;
+  return Object.freeze(n);
+}
+const path__namespace = /* @__PURE__ */ _interopNamespaceDefault(path);
+const fs__namespace = /* @__PURE__ */ _interopNamespaceDefault(fs);
 function bind(fn2, thisArg) {
   return function wrap2() {
     return fn2.apply(thisArg, arguments);
@@ -4242,7 +4260,7 @@ function requireForm_data() {
   var http3 = require$$1$2;
   var https = require$$2$1;
   var parseUrl = require$$0$3.parse;
-  var fs = require$$6$1;
+  var fs$1 = fs;
   var Stream = stream.Stream;
   var crypto = require$$8;
   var mime = requireMimeTypes();
@@ -4309,7 +4327,7 @@ function requireForm_data() {
       if (value.end != void 0 && value.end != Infinity && value.start != void 0) {
         callback(null, value.end + 1 - (value.start ? value.start : 0));
       } else {
-        fs.stat(value.path, function(err, stat) {
+        fs$1.stat(value.path, function(err, stat) {
           if (err) {
             callback(err);
             return;
@@ -39734,15 +39752,114 @@ JSONPath.prototype.safeVm = {
   Script: SafeScript
 };
 JSONPath.prototype.vm = vm;
+const USER_DATA_PATH = electron.app.getPath("userData");
+const COOKIE_FILE = path__namespace.join(USER_DATA_PATH, "cookies.json");
 const jar = new CookieJar();
 const client = wrapper(axios.create({ jar }));
+(async () => {
+  try {
+    if (fs__namespace.existsSync(COOKIE_FILE)) {
+      const cookiesJson = JSON.parse(fs__namespace.readFileSync(COOKIE_FILE, "utf-8"));
+      const { Cookie: Cookie2 } = require("tough-cookie");
+      for (const c of cookiesJson) {
+        try {
+          const cookie = Cookie2.fromJSON(c);
+        } catch (e) {
+        }
+      }
+      const serialized = fs__namespace.readFileSync(COOKIE_FILE, "utf-8");
+      jar.removeAllCookiesSync();
+      const data2 = JSON.parse(serialized);
+      if (data2.cookies && Array.isArray(data2.cookies)) {
+        jar._importCookies(data2);
+      }
+    }
+  } catch (e) {
+    console.error("[Engine] Failed to load cookies", e);
+  }
+})();
+const saveCookiesToDisk = async () => {
+  try {
+    const serialized = jar.toJSON();
+    fs__namespace.writeFileSync(COOKIE_FILE, JSON.stringify(serialized, null, 2));
+    console.log("[Engine] Cookies saved to disk.");
+  } catch (e) {
+    console.error("[Engine] Failed to save cookies", e);
+  }
+};
+const loadCookiesFromDisk = async () => {
+  try {
+    if (fs__namespace.existsSync(COOKIE_FILE)) {
+      const json = fs__namespace.readFileSync(COOKIE_FILE, "utf-8");
+      const data2 = JSON.parse(json);
+      if (data2.cookies && Array.isArray(data2.cookies)) {
+        for (const c of data2.cookies) {
+          const domain = c.domain;
+          if (domain) {
+            const url = "http://" + (domain.startsWith(".") ? "www" + domain : domain) + c.path;
+            try {
+              const cookie = Cookie.fromJSON(c);
+              if (cookie) {
+                await jar.setCookie(cookie.toString(), url, { ignoreError: true });
+              }
+            } catch (e) {
+            }
+          }
+        }
+        console.log(`[Engine] Loaded ${data2.cookies.length} cookies from disk.`);
+      }
+    }
+  } catch (e) {
+    console.error("[Engine] Failed to load cookies", e);
+  }
+};
+loadCookiesFromDisk();
+const updateGlobalCookieJar = async (cookies2, url) => {
+  console.log(`[Engine] updateGlobalCookieJar: ${cookies2.length} cookies for ${url}`);
+  for (const c of cookies2) {
+    try {
+      const key = c.name;
+      const value = c.value;
+      let domain = c.domain;
+      if (domain && domain.includes("80zw.la")) {
+        domain = ".80zw.la";
+      }
+      if (!domain) {
+        try {
+          domain = new URL(url).hostname;
+        } catch (e) {
+        }
+      }
+      const cookie = new Cookie({
+        key,
+        value,
+        domain,
+        path: c.path || "/",
+        secure: c.secure,
+        httpOnly: c.httpOnly,
+        // If we set domain to .80zw.la, hostOnly must be false
+        hostOnly: !domain || !domain.startsWith(".")
+      });
+      await jar.setCookie(cookie.toString(), url, { ignoreError: true });
+      console.log(`[Engine] Stored: ${key}=${value.substring(0, 10)}... (Domain: ${domain})`);
+    } catch (e) {
+      console.error("[Engine] Cookie Store Failed:", e);
+    }
+  }
+  await saveCookiesToDisk();
+};
 class LegadoEngine {
+  // Bypass Handler
   constructor(source) {
     this.source = source;
   }
   mockAdapter = null;
+  browserBypass = null;
   setMockAdapter(handler) {
     this.mockAdapter = handler;
+  }
+  setBrowserBypass(handler) {
+    this.browserBypass = handler;
   }
   async fetchPage(url, options = {}) {
     url = url.trim().replace(/\?&/g, "?");
@@ -39755,13 +39872,80 @@ class LegadoEngine {
         return mock;
       }
     }
+    const useNative = url.includes("80zw") || url.includes("qiushu");
+    if (useNative) {
+      return this.fetchPageElectronNet(url, options);
+    }
     return this.fetchPageAxios(url, options);
+  }
+  async fetchPageElectronNet(url, options) {
+    console.log(`[Engine] Native Net Request: ${options.method || "GET"} ${url}`);
+    return new Promise((resolve, reject) => {
+      const request = electron.net.request({
+        method: options.method || "GET",
+        url
+        // session: default session is used implicitly
+      });
+      const headers = {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36",
+        ...options.headers
+      };
+      if (!headers["Referer"]) headers["Referer"] = this.source.bookSourceUrl;
+      for (const key in headers) {
+        request.setHeader(key, headers[key]);
+      }
+      if (options.data) {
+        if (typeof options.data === "string") {
+          request.write(options.data);
+        } else if (Buffer.isBuffer(options.data)) {
+          request.write(options.data);
+        }
+      }
+      request.on("response", (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => {
+          const data2 = Buffer.concat(chunks);
+          console.log(`[Engine] Native Resp: ${response.statusCode}, Len: ${data2.length}`);
+          let charset = options.charset || "utf-8";
+          const contentType = response.headers["content-type"];
+          const ctStr = Array.isArray(contentType) ? contentType[0] : contentType;
+          if (!options.charset || options.charset.toLowerCase() === "utf-8") {
+            if (ctStr && ctStr.includes("charset=")) {
+              charset = ctStr.split("charset=")[1].trim();
+            } else if (url.includes("80zw")) {
+              charset = "gbk";
+            }
+          }
+          if (/gbk|gb2312/i.test(charset)) {
+            resolve(libExports.decode(data2, "gbk"));
+          } else {
+            resolve(data2.toString("utf8"));
+          }
+        });
+        response.on("error", (e) => reject(e));
+      });
+      request.on("error", (e) => {
+        console.error("[Engine] Native Req Error:", e);
+        reject(e);
+      });
+      request.end();
+    });
   }
   async fetchPageAxios(url, options) {
     const headers = {
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+      // Mimic Legado Android for maximum compatibility with mobile rules and WAFs
+      // Must match the bypass window UA in main.ts exactly!
+      "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36",
       ...options.headers
     };
+    if (!headers["Referer"]) {
+      headers["Referer"] = this.source.bookSourceUrl;
+    }
+    const currentCookies = await jar.getCookies(url);
+    console.log(`[Engine] Req: ${url}`);
+    console.log(`[Engine] Cookies: ${currentCookies.map((c) => c.key + "=" + c.value).join("; ")}`);
+    console.log(`[Engine] Headers:`, JSON.stringify(headers));
     if (options.method === "POST" && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/x-www-form-urlencoded";
     }
@@ -39775,6 +39959,7 @@ class LegadoEngine {
         timeout: 15e3,
         validateStatus: () => true
       });
+      console.log(`[Engine] Resp: ${response.status} ${response.statusText}, Len: ${response.data.length}`);
       let charset = options.charset || "utf-8";
       const contentType = response.headers["content-type"];
       if (!options.charset || options.charset.toLowerCase() === "utf-8") {
@@ -39790,7 +39975,30 @@ class LegadoEngine {
       if (/gbk|gb2312/i.test(charset)) {
         return libExports.decode(response.data, "gbk");
       }
-      return Buffer.from(response.data).toString("utf8");
+      const html2 = Buffer.from(response.data).toString("utf8");
+      const isSuspicious = html2.includes("3ejXa3ZsEp.js") || html2.length < 5e3 && html2.includes("check") && html2.includes("script") || html2.includes("challenge-form");
+      if (isSuspicious) {
+        console.warn(`[Engine] WAF Detected for ${url}. Triggering bypass.`);
+        if (this.browserBypass) {
+          console.log(`[Engine] Triggering Browser Bypass...`);
+          try {
+            const cookieStr = await this.browserBypass(url);
+            if (cookieStr) {
+              console.log(`[Engine] Bypass Success. New Cookies: ${cookieStr}`);
+              const cookies2 = cookieStr.split("; ");
+              cookies2.forEach((c) => {
+                if (c.trim()) jar.setCookieSync(c.trim(), url);
+              });
+              return this.fetchPageAxios(url, options);
+            }
+          } catch (bypassErr) {
+            console.error("[Engine] Bypass Failed:", bypassErr);
+          }
+        } else {
+          console.warn("[Engine] No bypass handler available.");
+        }
+      }
+      return html2;
     } catch (e) {
       console.error(`[Engine] Axios Error: ${e.message}`);
       return "";
@@ -40187,11 +40395,14 @@ class LegadoEngine {
     } else if (this.source.searchUrl?.toLowerCase().includes("charset=gbk") || this.source.searchUrl?.toLowerCase().includes("charset=gb2312") || this.source.bookSourceUrl.includes("80zw") || this.source.bookSourceUrl.includes("qiushu")) {
       searchCharset = "gbk";
     }
+    console.log(`[Engine] Search Charset: ${searchCharset}`);
     const encodedKey = /gbk|gb2312/i.test(searchCharset) ? Array.from(libExports.encode(keyword, "gbk")).map((b) => "%" + b.toString(16).toUpperCase().padStart(2, "0")).join("") : encodeURIComponent(keyword);
     url = url.replace("{{key}}", encodedKey);
     if (body) {
       body = body.replace("{{key}}", encodedKey);
     }
+    console.log(`[Engine] Search Req: ${method} ${url}`);
+    console.log(`[Engine] Search Body: ${body}`);
     if (method === "POST") {
       url += (url.includes("?") ? "&" : "?") + "t=" + Date.now();
     }
@@ -40539,7 +40750,7 @@ electron.app.on("activate", () => {
 const SOURCES_FILE = path.join(electron.app.getPath("userData"), "sources.json");
 electron.ipcMain.handle("source:load", async () => {
   try {
-    const data2 = await require$$6$1.promises.readFile(SOURCES_FILE, "utf-8");
+    const data2 = await fs.promises.readFile(SOURCES_FILE, "utf-8");
     return JSON.parse(data2);
   } catch (e) {
     return [];
@@ -40547,7 +40758,7 @@ electron.ipcMain.handle("source:load", async () => {
 });
 electron.ipcMain.handle("source:save", async (_event, sources) => {
   try {
-    await require$$6$1.promises.writeFile(SOURCES_FILE, JSON.stringify(sources, null, 2), "utf-8");
+    await fs.promises.writeFile(SOURCES_FILE, JSON.stringify(sources, null, 2), "utf-8");
   } catch (e) {
     console.error("Failed to save sources:", e);
     throw e;
@@ -40556,7 +40767,7 @@ electron.ipcMain.handle("source:save", async (_event, sources) => {
 const SHELF_FILE = path.join(electron.app.getPath("userData"), "bookshelf.json");
 electron.ipcMain.handle("shelf:load", async () => {
   try {
-    const data2 = await require$$6$1.promises.readFile(SHELF_FILE, "utf-8");
+    const data2 = await fs.promises.readFile(SHELF_FILE, "utf-8");
     return JSON.parse(data2);
   } catch (e) {
     return [];
@@ -40564,7 +40775,7 @@ electron.ipcMain.handle("shelf:load", async () => {
 });
 electron.ipcMain.handle("shelf:save", async (_event, books) => {
   try {
-    await require$$6$1.promises.writeFile(SHELF_FILE, JSON.stringify(books, null, 2), "utf-8");
+    await fs.promises.writeFile(SHELF_FILE, JSON.stringify(books, null, 2), "utf-8");
   } catch (e) {
     console.error("Failed to save bookshelf:", e);
     throw e;
@@ -40616,10 +40827,98 @@ electron.ipcMain.handle("source:check", async (event, source) => {
 electron.ipcMain.handle("source:search", async (event, source, keyword) => {
   try {
     const engine = new LegadoEngine(source);
+    engine.setBrowserBypass(async (url) => {
+      const cookies2 = await bypassWaf(url);
+      if (cookies2 && cookies2.length > 0) {
+        await updateGlobalCookieJar(cookies2, url);
+        return cookies2.map((c) => `${c.name}=${c.value}`).join("; ");
+      }
+      return "";
+    });
     const results = await engine.search(keyword);
     return results;
   } catch (e) {
     console.error(`[Main] Search failed for ${source.bookSourceName}:`, e.message);
+    throw e;
+  }
+});
+async function bypassWaf(url) {
+  console.log(`[Main] Bypass WAF for: ${url}`);
+  const win = new electron.BrowserWindow({
+    show: true,
+    width: 1024,
+    height: 768,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true
+      // partition: 'persist:bypass' // Use default session to share cookies with electron.net
+    }
+  });
+  const UA = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36";
+  try {
+    await win.webContents.session.clearStorageData({ storages: ["cookies"] });
+    console.log("[Main] Bypass session cleared.");
+  } catch (e) {
+    console.warn("[Main] Failed to clear session:", e);
+  }
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      console.error("[Main] Bypass Timeout (45s)");
+      if (!win.isDestroyed()) win.destroy();
+      reject(new Error("Bypass Timeout"));
+    }, 45e3);
+    let checks = 0;
+    const maxChecks = 10;
+    const checkStatus = async () => {
+      if (win.isDestroyed()) return;
+      const title = win.getTitle();
+      const currentUrl = win.webContents.getURL();
+      console.log(`[Main] WAF Check ${checks}/${maxChecks}: ${title} (${currentUrl})`);
+      const isWaf = /Just a moment|Security Check|WAF|DDoS|Cloudflare|Please wait/i.test(title);
+      if (!isWaf && checks > 1) {
+        console.log("[Main] WAF Passed (Title clean). Extracting cookies...");
+        try {
+          const cookies2 = await win.webContents.session.cookies.get({ url: currentUrl });
+          console.log(`[Main] Got ${cookies2.length} cookies.`);
+          clearTimeout(timeout);
+          win.destroy();
+          resolve(cookies2);
+          return;
+        } catch (e) {
+          console.error("[Main] Cookie Extraction Error:", e);
+        }
+      }
+      checks++;
+      if (checks < maxChecks) {
+        setTimeout(checkStatus, 2e3);
+      } else {
+        console.warn("[Main] Max checks reached. Returning whatever we have.");
+        try {
+          const cookies2 = await win.webContents.session.cookies.get({ url: currentUrl });
+          clearTimeout(timeout);
+          win.destroy();
+          resolve(cookies2);
+        } catch (e) {
+          reject(e);
+        }
+      }
+    };
+    win.webContents.on("did-finish-load", () => {
+      setTimeout(checkStatus, 2e3);
+    });
+    win.webContents.setUserAgent(UA);
+    win.loadURL(url);
+  });
+}
+electron.ipcMain.handle("debug:bypass", async (event, url) => {
+  try {
+    const cookies2 = await bypassWaf(url);
+    if (cookies2 && cookies2.length > 0) {
+      await updateGlobalCookieJar(cookies2, url);
+    }
+    return cookies2.map((c) => `${c.name}=${c.value}`).join("; ");
+  } catch (e) {
+    console.error("Bypass failed", e);
     throw e;
   }
 });

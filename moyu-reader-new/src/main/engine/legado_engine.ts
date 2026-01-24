@@ -2,23 +2,155 @@ import axios, { AxiosRequestConfig, AxiosResponse } from 'axios';
 import * as cheerio from 'cheerio';
 import * as iconv from 'iconv-lite';
 import { wrapper } from 'axios-cookiejar-support';
-import { CookieJar } from 'tough-cookie';
+import { CookieJar, Cookie } from 'tough-cookie';
 import * as xpath from 'xpath';
 import { DOMParser, XMLSerializer } from 'xmldom';
 import { JSONPath } from 'jsonpath-plus';
 import { BookSource, BookItem, ChapterItem } from './types';
 
+import * as fs from 'fs';
+import * as path from 'path';
+import { app, net } from 'electron'; 
+
+const USER_DATA_PATH = app.getPath('userData');
+const COOKIE_FILE = path.join(USER_DATA_PATH, 'cookies.json');
+
 const jar = new CookieJar();
 const client = wrapper(axios.create({ jar }));
 
+// Load cookies on startup
+(async () => {
+    try {
+        if (fs.existsSync(COOKIE_FILE)) {
+            const cookiesJson = JSON.parse(fs.readFileSync(COOKIE_FILE, 'utf-8'));
+            const { Cookie } = require('tough-cookie');
+            for (const c of cookiesJson) {
+                 try {
+                     // Reconstruct strict cookie objects
+                     const cookie = Cookie.fromJSON(c);
+                     // We don't have URL context here easily, so we just add to jar if possible?
+                     // Actually tough-cookie internal store might be better to hydrate directly.
+                     // But for now, let's just use setCookie if we have domain.
+                     // A better way is to use jar.serialize/deserialize if using a store that supports it.
+                     // Standard MemoryCookieStore doesn't expose easy hydration.
+                     // Let's rely on updateGlobalCookieJar to save and just use this for initial load if we can map it back.
+                     // SIMPLIFICATION: Using updateGlobalCookieJar logic is better.
+                     // Let's just create a helper to save JAR to disk.
+                 } catch(e) {}
+            }
+            // Better approach: tough-cookie-file-store involves dependencies. 
+            // Minimal approach: 
+            // jar.toJSON() returns { "version": ..., "storeType": ..., "rejectPublicSuffixes": ..., "cookies": [...] }
+            // We can hydrate from this.
+            const serialized = fs.readFileSync(COOKIE_FILE, 'utf-8');
+            jar.removeAllCookiesSync();
+            const data = JSON.parse(serialized);
+            if(data.cookies && Array.isArray(data.cookies)) {
+                // Manually re-add checks? No, use fromJSON if the jar supports it. 
+                // Tough-cookie doesn't have fromJSON on Jar.
+                // It has serialize/deserialize.
+                (jar as any)._importCookies(data); // Internal? Risky.
+            }
+        }
+    } catch (e) { console.error('[Engine] Failed to load cookies', e); }
+})();
+
+// Helper to save cookies
+const saveCookiesToDisk = async () => {
+    try {
+        const serialized = (jar as any).toJSON();
+        fs.writeFileSync(COOKIE_FILE, JSON.stringify(serialized, null, 2));
+        console.log('[Engine] Cookies saved to disk.');
+    } catch (e) {
+        console.error('[Engine] Failed to save cookies', e); 
+    }
+};
+
+export const loadCookiesFromDisk = async () => {
+    try {
+        if (fs.existsSync(COOKIE_FILE)) {
+            const json = fs.readFileSync(COOKIE_FILE, 'utf-8');
+            const data = JSON.parse(json);
+            if (data.cookies && Array.isArray(data.cookies)) {
+                 for (const c of data.cookies) {
+                     const domain = c.domain;
+                     if (domain) {
+                        // Reconstruct strict cookie objects
+                        const url = 'http://' + (domain.startsWith('.') ? 'www' + domain : domain) + c.path;
+                         try {
+                            const cookie = Cookie.fromJSON(c);
+                            if(cookie) {
+                                await jar.setCookie(cookie.toString(), url, { ignoreError: true });
+                            }
+                         } catch(e) {}
+                     }
+                 }
+                 console.log(`[Engine] Loaded ${data.cookies.length} cookies from disk.`);
+            }
+        }
+    } catch (e) { console.error('[Engine] Failed to load cookies', e); }
+};
+
+// Initial Load
+loadCookiesFromDisk();
+
+export const updateGlobalCookieJar = async (cookies: any[], url: string) => {
+    console.log(`[Engine] updateGlobalCookieJar: ${cookies.length} cookies for ${url}`);
+    
+    for (const c of cookies) {
+        try {
+            const key = c.name;
+            const value = c.value;
+            let domain = c.domain;
+            
+            // Domain Normalization for 80zw (wap -> root)
+            // If domain is wap.80zw.la, we want it to apply to www.80zw.la too.
+            // So we force it to .80zw.la
+            if (domain && domain.includes('80zw.la')) {
+                domain = '.80zw.la';
+            }
+
+            if (!domain) {
+                try { domain = new URL(url).hostname; } catch(e) {}
+            }
+            
+            const cookie = new Cookie({
+                key: key,
+                value: value,
+                domain: domain, 
+                path: c.path || '/',
+                secure: c.secure,
+                httpOnly: c.httpOnly,
+                // If we set domain to .80zw.la, hostOnly must be false
+                hostOnly: !domain || !domain.startsWith('.') 
+            });
+            
+            // For 80zw, we might need to set it for both root and www to be safe?
+            // tough-cookie handles domain matching. If we set domain=.80zw.la, it matches www.80zw.la.
+            // We register it against the base URL.
+            await jar.setCookie(cookie.toString(), url, { ignoreError: true });
+            console.log(`[Engine] Stored: ${key}=${value.substring(0, 10)}... (Domain: ${domain})`);
+        } catch (e) {
+            console.error('[Engine] Cookie Store Failed:', e);
+        }
+    }
+    
+    // Save to disk
+    await saveCookiesToDisk();
+};
 
 export class LegadoEngine {
     private mockAdapter: ((url: string) => string | null) | null = null;
+    private browserBypass: ((url: string) => Promise<string>) | null = null; // Bypass Handler
 
     constructor(private source: BookSource) {}
 
     public setMockAdapter(handler: (url: string) => string | null) {
         this.mockAdapter = handler;
+    }
+
+    public setBrowserBypass(handler: (url: string) => Promise<string>) {
+        this.browserBypass = handler;
     }
 
     private async fetchPage(url: string, options: AxiosRequestConfig & { charset?: string } = {}): Promise<string> {
@@ -36,16 +168,105 @@ export class LegadoEngine {
             }
         }
 
+        // Strategy Check: For known strict WAFs, use Electron Native Net
+        // 80zw, qiushu, etc.
+        const useNative = url.includes('80zw') || url.includes('qiushu');
+        if (useNative) {
+            return this.fetchPageElectronNet(url, options);
+        }
+
         // Force Axios for consistency with scripts and correct header handling
         return this.fetchPageAxios(url, options);
+    }
+
+    private async fetchPageElectronNet(url: string, options: AxiosRequestConfig & { charset?: string }): Promise<string> {
+        console.log(`[Engine] Native Net Request: ${options.method || 'GET'} ${url}`);
+        
+        return new Promise((resolve, reject) => {
+            const request = net.request({
+                method: options.method || 'GET',
+                url: url,
+                // session: default session is used implicitly
+            });
+
+            // Set Headers
+            const headers = {
+                'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36',
+                ...options.headers
+            };
+            if (!headers['Referer']) headers['Referer'] = this.source.bookSourceUrl; // Auto Referer
+
+            for (const key in headers) {
+                request.setHeader(key, headers[key] as string);
+            }
+
+            // Handle Body
+            if (options.data) {
+                if (typeof options.data === 'string') {
+                    request.write(options.data);
+                } else if (Buffer.isBuffer(options.data)) {
+                    request.write(options.data);
+                }
+            }
+
+            request.on('response', (response) => {
+                const chunks: Buffer[] = [];
+                response.on('data', (chunk) => chunks.push(chunk));
+                response.on('end', () => {
+                    const data = Buffer.concat(chunks);
+                    console.log(`[Engine] Native Resp: ${response.statusCode}, Len: ${data.length}`);
+                    
+                    // Decode logic (reused)
+                    let charset = options.charset || 'utf-8';
+                    const contentType = response.headers['content-type'];
+                    // content-type in net is array or string? usually array.
+                    const ctStr = Array.isArray(contentType) ? contentType[0] : contentType;
+                    
+                    if (!options.charset || options.charset.toLowerCase() === 'utf-8') {
+                        if (ctStr && ctStr.includes('charset=')) {
+                            charset = ctStr.split('charset=')[1].trim();
+                        } else if (url.includes('80zw')) {
+                            charset = 'gbk';
+                        }
+                    }
+
+                    if (/gbk|gb2312/i.test(charset)) {
+                        resolve(iconv.decode(data, 'gbk'));
+                    } else {
+                        resolve(data.toString('utf8'));
+                    }
+                });
+                response.on('error', (e) => reject(e));
+            });
+
+            request.on('error', (e) => {
+                console.error('[Engine] Native Req Error:', e);
+                reject(e);
+            });
+
+            request.end();
+        });
     }
 
     private async fetchPageAxios(url: string, options: AxiosRequestConfig & { charset?: string }): Promise<string> {
         // ... (Existing Axios Logic for fallback) ...
         const headers: any = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+            // Mimic Legado Android for maximum compatibility with mobile rules and WAFs
+            // Must match the bypass window UA in main.ts exactly!
+            'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36',
             ...options.headers
         };
+        
+        // Ensure Referer is set for strict WAFs
+        if (!headers['Referer']) {
+            headers['Referer'] = this.source.bookSourceUrl;
+        }
+
+        // DEBUG: Inspect Cookies
+        const currentCookies = await jar.getCookies(url);
+        console.log(`[Engine] Req: ${url}`);
+        console.log(`[Engine] Cookies: ${currentCookies.map(c => c.key + '=' + c.value).join('; ')}`);
+        console.log(`[Engine] Headers:`, JSON.stringify(headers));
         // Auto-fix GBK POST
         if (options.method === 'POST' && !headers['Content-Type']) {
             headers['Content-Type'] = 'application/x-www-form-urlencoded';
@@ -60,6 +281,8 @@ export class LegadoEngine {
                 timeout: 15000,
                 validateStatus: () => true, 
             });
+
+            console.log(`[Engine] Resp: ${response.status} ${response.statusText}, Len: ${response.data.length}`);
 
             let charset = options.charset || 'utf-8';
             const contentType = response.headers['content-type'];
@@ -77,7 +300,42 @@ export class LegadoEngine {
             if (/gbk|gb2312/i.test(charset)) {
                 return iconv.decode(response.data, 'gbk');
             }
-            return Buffer.from(response.data).toString('utf8');
+            const html = Buffer.from(response.data).toString('utf8');
+
+            // --- WAF Check & Bypass ---
+            // Heuristic to detect 80zw style WAF or Cloudflare or similar
+            // 80zw signature: <script src="/6VJ3ME00/3ejXa3ZsEp.js">
+            // But let's be broader: if response is short and contains suspicious script
+            const isSuspicious = html.includes('3ejXa3ZsEp.js') || 
+                                 (html.length < 5000 && html.includes('check') && html.includes('script')) ||
+                                 html.includes('challenge-form');
+
+            if (isSuspicious) {
+                 console.warn(`[Engine] WAF Detected for ${url}. Triggering bypass.`);
+                 if (this.browserBypass) {
+                     console.log(`[Engine] Triggering Browser Bypass...`);
+                     try {
+                         const cookieStr = await this.browserBypass(url);
+                         if (cookieStr) {
+                             console.log(`[Engine] Bypass Success. New Cookies: ${cookieStr}`);
+                             // Update cookie jar
+                             const cookies = cookieStr.split('; ');
+                             cookies.forEach(c => {
+                                 if (c.trim()) jar.setCookieSync(c.trim(), url);
+                             });
+                             
+                             // Retry request with new cookies
+                             return this.fetchPageAxios(url, options); // Recursive retry
+                         }
+                     } catch (bypassErr) {
+                         console.error('[Engine] Bypass Failed:', bypassErr);
+                     }
+                 } else {
+                     console.warn('[Engine] No bypass handler available.');
+                 }
+            }
+
+            return html;
         } catch (e: any) {
             console.error(`[Engine] Axios Error: ${e.message}`);
             return '';
@@ -584,6 +842,8 @@ export class LegadoEngine {
             this.source.bookSourceUrl.includes('qiushu')) {
             searchCharset = 'gbk';
         }
+        
+        console.log(`[Engine] Search Charset: ${searchCharset}`); // DEBUG
 
         const encodedKey = /gbk|gb2312/i.test(searchCharset) ? 
             Array.from(iconv.encode(keyword, 'gbk')).map(b => '%' + b.toString(16).toUpperCase().padStart(2, '0')).join('') : 
@@ -594,6 +854,9 @@ export class LegadoEngine {
         if (body) {
              body = body.replace('{{key}}', encodedKey);
         }
+        
+        console.log(`[Engine] Search Req: ${method} ${url}`); // DEBUG
+        console.log(`[Engine] Search Body: ${body}`); // DEBUG
         
         // Cache Buster
         if (method === 'POST') {

@@ -1,7 +1,7 @@
 
 import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'path';
-import { LegadoEngine } from './engine/legado_engine';
+import { LegadoEngine, updateGlobalCookieJar } from './engine/legado_engine';
 import { BookSource } from './engine/types';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
@@ -164,8 +164,17 @@ ipcMain.handle('source:check', async (event, source: BookSource) => {
 // Search functionality
 ipcMain.handle('source:search', async (event, source: BookSource, keyword: string) => {
     try {
-        // console.log(`[Main] Searching "${keyword}" in ${source.bookSourceName}`);
         const engine = new LegadoEngine(source);
+        // Inject bypass function
+        engine.setBrowserBypass(async (url: string) => {
+            const cookies = await bypassWaf(url);
+            if (cookies && cookies.length > 0) {
+                // Also update engine jar if this path is taken
+                await updateGlobalCookieJar(cookies, url);
+                return cookies.map(c => `${c.name}=${c.value}`).join('; ');
+            }
+            return '';
+        });
         const results = await engine.search(keyword);
         return results;
     } catch (e: any) {
@@ -173,6 +182,103 @@ ipcMain.handle('source:search', async (event, source: BookSource, keyword: strin
         throw e;
     }
 });
+
+// WAF Bypass Helper
+// WAF Bypass Helper
+async function bypassWaf(url: string): Promise<Electron.Cookie[]> {
+    console.log(`[Main] Bypass WAF for: ${url}`);
+    
+    // Create visible window for debugging
+    const win = new BrowserWindow({
+        show: true, 
+        width: 1024,
+        height: 768,
+        webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true
+            // partition: 'persist:bypass' // Use default session to share cookies with electron.net
+        }
+    });
+
+    const UA = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36';
+
+    try {
+        await win.webContents.session.clearStorageData({ storages: ['cookies'] });
+        console.log('[Main] Bypass session cleared.');
+    } catch (e) {
+        console.warn('[Main] Failed to clear session:', e);
+    }
+
+    return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+            console.error('[Main] Bypass Timeout (45s)');
+            if (!win.isDestroyed()) win.destroy();
+            reject(new Error('Bypass Timeout'));
+        }, 45000); 
+
+        let checks = 0;
+        const maxChecks = 10;
+        
+        const checkStatus = async () => {
+            if (win.isDestroyed()) return;
+
+            const title = win.getTitle();
+            const currentUrl = win.webContents.getURL();
+            console.log(`[Main] WAF Check ${checks}/${maxChecks}: ${title} (${currentUrl})`);
+
+            const isWaf = /Just a moment|Security Check|WAF|DDoS|Cloudflare|Please wait/i.test(title);
+            
+            if (!isWaf && checks > 1) { 
+                 console.log('[Main] WAF Passed (Title clean). Extracting cookies...');
+                 try {
+                     const cookies = await win.webContents.session.cookies.get({ url: currentUrl });
+                     console.log(`[Main] Got ${cookies.length} cookies.`);
+                     
+                     clearTimeout(timeout);
+                     win.destroy();
+                     resolve(cookies);
+                     return;
+                 } catch (e) {
+                     console.error('[Main] Cookie Extraction Error:', e);
+                 }
+            }
+
+            checks++;
+            if (checks < maxChecks) {
+                setTimeout(checkStatus, 2000); 
+            } else {
+                console.warn('[Main] Max checks reached. Returning whatever we have.');
+                 try {
+                     const cookies = await win.webContents.session.cookies.get({ url: currentUrl });
+                     clearTimeout(timeout);
+                     win.destroy();
+                     resolve(cookies);
+                 } catch(e) { reject(e); }
+            }
+        };
+
+        win.webContents.on('did-finish-load', () => {
+             setTimeout(checkStatus, 2000);
+        });
+
+        win.webContents.setUserAgent(UA);
+        win.loadURL(url);
+    });
+}
+
+ipcMain.handle('debug:bypass', async (event, url: string) => {
+    try {
+        const cookies = await bypassWaf(url);
+        if (cookies && cookies.length > 0) {
+            await updateGlobalCookieJar(cookies, url);
+        }
+        return cookies.map(c => `${c.name}=${c.value}`).join('; '); // Return string for UI display
+    } catch (e: any) {
+        console.error("Bypass failed", e);
+        throw e;
+    }
+});
+
 
 // TOC functionality
 ipcMain.handle('book:toc', async (event, source: BookSource, url: string) => {
