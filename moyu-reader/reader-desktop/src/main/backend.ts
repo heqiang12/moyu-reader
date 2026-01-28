@@ -42,7 +42,7 @@ const ensureJar = async () => {
 export const ensureBackend = async () => {
   if (await health()) return
   const jar = await ensureJar()
-  child = spawn("java", ["-jar", jar, `--reader.server.port=${PORT}`], {
+  child = spawn("java", ["--add-opens", "java.base/java.io=ALL-UNNAMED", "-jar", jar, `--reader.server.port=${PORT}`], {
     cwd: join(process.cwd(), "../reader-backend"),
     stdio: "inherit",
     shell: true

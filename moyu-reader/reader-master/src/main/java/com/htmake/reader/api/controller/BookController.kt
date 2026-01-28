@@ -319,7 +319,7 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
 
         editShelfBook(bookInfo, userNameSpace) { existBook ->
             existBook.coverUrl = bookInfo.coverUrl
-            logger.info("refreshLocalBook: {}", existBook)
+            logger.info("refreshLocalBook: name={}", existBook.name)
             existBook
         }
 
@@ -376,12 +376,12 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
         if (bookInfo.isLocalBook()) {
             val localFile = bookInfo.getLocalFile()
             if (!localFile.exists()) {
-                logger.info("localFile: {} not exists", localFile)
+                logger.info("localFile: {} not exists", localFile.path)
                 return returnData.setErrorMsg("本地书籍源文件不存在")
             }
         }
         // 缓存章节列表
-        logger.info("bookInfo: {}", bookInfo)
+        logger.info("bookInfo: name={} author={}", bookInfo.name, bookInfo.author)
         var chapterList = getLocalChapterList(bookInfo, bookSource ?: "", refresh > 0, getUserNameSpace(context))
 
         return returnData.setData(chapterList)
@@ -1402,7 +1402,7 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
                 existBook.coverUrl = newBookInfo.coverUrl
             }
 
-            logger.info("setBookSource: {}", existBook)
+            logger.info("setBookSource: name={} url={}", existBook.name, existBook.bookUrl)
 
             newBookInfo = existBook
 
@@ -1445,7 +1445,7 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
 
         editShelfBook(book, userNameSpace) { existBook ->
             existBook.group = groupId
-            logger.info("saveBookGroupId: {}", existBook)
+            logger.info("saveBookGroupId: name={} group={}", existBook.name, existBook.group)
             existBook
         }
 
@@ -1468,7 +1468,7 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
             var book = bookJsonArray.getJsonObject(k).mapTo(Book::class.java)
             editShelfBook(book, userNameSpace) { existBook ->
                 existBook.group = existBook.group or groupId
-                logger.info("saveBookGroupId: {}", existBook)
+                logger.info("saveBookGroupId: name={} group={}", existBook.name, existBook.group)
                 existBook
             }
         }
@@ -1491,7 +1491,7 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
             var book = bookJsonArray.getJsonObject(k).mapTo(Book::class.java)
             editShelfBook(book, userNameSpace) { existBook ->
                 existBook.group = existBook.group xor groupId
-                logger.info("saveBookGroupId: {}", existBook)
+                logger.info("saveBookGroupId: name={} group={}", existBook.name, existBook.group)
                 existBook
             }
         }

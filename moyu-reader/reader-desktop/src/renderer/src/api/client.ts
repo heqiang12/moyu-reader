@@ -77,8 +77,10 @@ export const getBookshelf = async (): Promise<Book[]> => {
   return request<Book[]>("/reader3/getBookshelf")
 }
 
-export const getChapterList = async (bookUrl: string): Promise<BookChapter[]> => {
-  const q = new URLSearchParams({ url: bookUrl }).toString()
+export const getChapterList = async (bookUrl: string, bookSourceUrl?: string): Promise<BookChapter[]> => {
+  const params: Record<string, string> = { url: bookUrl }
+  if (bookSourceUrl) params.bookSourceUrl = bookSourceUrl
+  const q = new URLSearchParams(params).toString()
   return request<BookChapter[]>(`/reader3/getChapterList?${q}`)
 }
 
@@ -88,13 +90,15 @@ export const getBookContent = async (params: {
   index: number
   cache?: number
   refresh?: number
+  bookSourceUrl?: string
 }): Promise<string> => {
   const q = new URLSearchParams({
     url: params.bookUrl,
     chapterUrl: params.chapterUrl,
     index: String(params.index),
     ...(params.cache !== undefined ? { cache: String(params.cache) } : {}),
-    ...(params.refresh !== undefined ? { refresh: String(params.refresh) } : {})
+    ...(params.refresh !== undefined ? { refresh: String(params.refresh) } : {}),
+    ...(params.bookSourceUrl ? { bookSourceUrl: params.bookSourceUrl } : {})
   }).toString()
   return request<string>(`/reader3/getBookContent?${q}`)
 }
@@ -122,6 +126,14 @@ export const saveBookSource = async (source: BookSource): Promise<void> => {
   await request<void>("/reader3/saveBookSource", {
     method: "POST",
     body: JSON.stringify(source)
+  })
+}
+
+export const deleteBook = async (book: Book | SearchBook): Promise<string> => {
+  return request<string>("/reader3/deleteBook", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(book)
   })
 }
 
