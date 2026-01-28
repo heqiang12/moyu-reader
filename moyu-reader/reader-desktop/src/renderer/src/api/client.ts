@@ -1,0 +1,137 @@
+const BASE = import.meta.env.DEV 
+  ? "" // 开发模式下使用 Vite 代理
+  : "http://localhost:43967" // 生产环境下直接访问后端
+
+type ReturnData<T> = {
+  isSuccess: boolean
+  errorMsg: string
+  data: T
+}
+
+export const health = async (): Promise<boolean> => {
+  try {
+    const controller = new AbortController()
+    const id = setTimeout(() => controller.abort(), 3000)
+    const res = await fetch(`${BASE}/health`, { signal: controller.signal })
+    clearTimeout(id)
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+export type Book = {
+  bookUrl: string
+  name: string
+  author: string
+  coverUrl?: string
+  latestChapterTitle?: string
+  durChapterTitle?: string
+  durChapterIndex: number
+  totalChapterNum: number
+  origin: string
+  originName: string
+}
+
+export type BookChapter = {
+  url: string
+  title: string
+  index: number
+  bookUrl: string
+}
+
+export type SearchBook = {
+  bookUrl: string
+  name: string
+  author: string
+  origin: string
+  originName?: string
+  coverUrl?: string
+  tocUrl?: string
+  latestChapterTitle?: string
+}
+
+export type BookSource = {
+  bookSourceName: string
+  bookSourceUrl: string
+  bookSourceGroup?: string | null
+  bookSourceType?: number
+  enabled?: boolean
+  enabledExplore?: boolean
+  exploreUrl?: string | null
+  searchUrl?: string | null
+  customOrder?: number
+}
+
+const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  const res = await fetch(`${BASE}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init
+  })
+  const json = (await res.json()) as ReturnData<T>
+  if (!json.isSuccess) throw new Error(json.errorMsg || "请求失败")
+  return json.data
+}
+
+export const getBookshelf = async (): Promise<Book[]> => {
+  return request<Book[]>("/reader3/getBookshelf")
+}
+
+export const getChapterList = async (bookUrl: string): Promise<BookChapter[]> => {
+  const q = new URLSearchParams({ url: bookUrl }).toString()
+  return request<BookChapter[]>(`/reader3/getChapterList?${q}`)
+}
+
+export const getBookContent = async (params: {
+  bookUrl: string
+  chapterUrl: string
+  index: number
+  cache?: number
+  refresh?: number
+}): Promise<string> => {
+  const q = new URLSearchParams({
+    url: params.bookUrl,
+    chapterUrl: params.chapterUrl,
+    index: String(params.index),
+    ...(params.cache !== undefined ? { cache: String(params.cache) } : {}),
+    ...(params.refresh !== undefined ? { refresh: String(params.refresh) } : {})
+  }).toString()
+  return request<string>(`/reader3/getBookContent?${q}`)
+}
+
+export const searchBook = async (key: string, page = 1): Promise<SearchBook[]> => {
+  const q = new URLSearchParams({ key, page: String(page) }).toString()
+  return request<SearchBook[]>(`/reader3/searchBook?${q}`)
+}
+
+export const saveBookSources = async (sources: unknown[]): Promise<void> => {
+  await request<void>("/reader3/saveBookSources", {
+    method: "POST",
+    body: JSON.stringify(sources)
+  })
+}
+
+export const getBookSources = async (): Promise<BookSource[]> => {
+  return request<BookSource[]>("/reader3/getBookSources")
+}
+
+export const saveBookSource = async (source: BookSource): Promise<void> => {
+  await request<void>("/reader3/saveBookSource", {
+    method: "POST",
+    body: JSON.stringify(source)
+  })
+}
+
+export const deleteBookSource = async (bookSourceUrl: string): Promise<void> => {
+  await request<void>("/reader3/deleteBookSource", {
+    method: "POST",
+    body: JSON.stringify({ bookSourceUrl })
+  })
+}
+
+export const saveBook = async (book: SearchBook): Promise<Book> => {
+  return request<Book>("/reader3/saveBook", {
+    method: "POST",
+    body: JSON.stringify(book)
+  })
+}

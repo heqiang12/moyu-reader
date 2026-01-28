@@ -1,29 +1,0 @@
-=== 搜索功能自动化测试 ===
-开始时间: 2026-01-21T13:40:55.362Z
-
-【测试 1】加载书源配置
-  ✅ 总书源: 116
-  📖 测试书源: 神话之后（优+）
-  🔗 searchUrl: https://www.shenhuazhihou.com/e/search/index.php,{
-  "body": "tbname=bookname&sh...
-
-【测试 2】HTTP 请求
-  📤 请求方式: POST
-  📤 URL: https://www.shenhuazhihou.com/e/search/index.php
-  📝 Request Body: tbname=bookname&show=title,writer&tempid=1&keyboard=%E9%BE%99
-  ✅ 响应成功，HTML 长度: 16553
-  📄 HTML 片段: <!DOCTYPE html> <html lang="zh-cn"> <head> <meta charset="utf-8" /> <meta http-equiv="X-UA-Compatible" content="IE=edge" /> <meta name="viewport" content="width=device-width, initial-scale=1, max...
-
-【测试 3】列表规则解析
-  📋 列表规则: .book-coverlist
-  ✅ 找到列表项: 20
-
-【测试 4】字段规则解析
-  name规则: h4@a@text
-  author规则: .author@text
-  bookUrl规则: a.0@href
-
-❌ 测试执行错误: require is not defined
-ReferenceError: require is not defined
-    at runTests (D:\mywork\moyu-yuedu\moyu-reader\test_integration.ts:122:13)
-    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
