@@ -502,6 +502,19 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
                 }
             }
         }
+        if (bookInfo != null && chapterInfo == null && !chapterUrl.isNullOrEmpty()) {
+            var chapterList = getLocalChapterList(bookInfo, bookSource ?: "", false, userNameSpace)
+            for (i in 0 until chapterList.size) {
+                if (chapterUrl == chapterList.get(i).url) {
+                    chapterInfo = chapterList.get(i)
+                    chapterIndex = chapterInfo.index
+                    if (i + 1 < chapterList.size) {
+                        nextChapterUrl = chapterList.get(i + 1).url
+                    }
+                    break
+                }
+            }
+        }
         if (bookInfo == null) {
             return returnData.setErrorMsg("获取书籍信息失败")
         }
