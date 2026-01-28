@@ -103,6 +103,16 @@ export const getBookContent = async (params: {
   return request<string>(`/reader3/getBookContent?${q}`)
 }
 
+export const saveBookProgress = async (params: {
+  bookUrl: string
+  index: number
+}): Promise<void> => {
+  await request<void>("/reader3/saveBookProgress", {
+    method: "POST",
+    body: JSON.stringify({ url: params.bookUrl, index: params.index })
+  })
+}
+
 export const searchBook = async (key: string, page = 1): Promise<SearchBook[]> => {
   const res = await request<{ list: SearchBook[]; lastIndex: number }>("/reader3/searchBookMulti", {
     method: "POST",

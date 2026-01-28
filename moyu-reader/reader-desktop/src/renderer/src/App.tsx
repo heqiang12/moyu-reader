@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   health,
   getBookshelf,
   getChapterList,
   getBookContent,
+  saveBookProgress,
   searchBook,
   saveBookSources,
   getBookSources,
@@ -38,6 +39,9 @@ const App = () => {
   const [content, setContent] = useState("")
   const [contentLoading, setContentLoading] = useState(false)
   const [contentError, setContentError] = useState("")
+  const contentCacheRef = useRef<Map<string, string>>(new Map())
+  const lastProgressKeyRef = useRef<string>("")
+  const maxCacheSize = 40
   
   const [searchKey, setSearchKey] = useState("")
   const [searchResults, setSearchResults] = useState<SearchBook[]>([])
@@ -144,8 +148,11 @@ const App = () => {
 
   // 开始阅读（从详情页或书架）
   const handleStartReading = (book: Book | SearchBook, chapterIndex: number) => {
+    const startIndex = "durChapterIndex" in book && book.durChapterIndex > 0 && chapterIndex === 0
+      ? book.durChapterIndex
+      : chapterIndex
     setActiveBook(book)
-    setActiveChapterIndex(chapterIndex)
+    setActiveChapterIndex(startIndex)
     setChapters(detailChapters.length > 0 ? detailChapters : []) // 如果从详情页进，复用目录
     setViewMode("reading")
     
@@ -167,24 +174,87 @@ const App = () => {
     const chapter = currentChapters.find(c => c.index === activeChapterIndex)
     if (!chapter) return
 
+    const sourceUrl = activeBook.origin
+    const cacheKey = `${activeBook.bookUrl}::${chapter.index}`
+    const progressKey = `${activeBook.bookUrl}::${chapter.index}`
+    const cacheStore = contentCacheRef.current
+    const isInShelf = books.some(b => b.bookUrl === activeBook.bookUrl)
+    const updateProgress = () => {
+      if (!isInShelf) return
+      if (lastProgressKeyRef.current === progressKey) return
+      lastProgressKeyRef.current = progressKey
+      const currentBook = books.find(b => b.bookUrl === activeBook.bookUrl)
+      if (!currentBook || currentBook.durChapterIndex !== chapter.index || currentBook.durChapterTitle !== chapter.title) {
+        setBooks(prev => prev.map(b => b.bookUrl === activeBook.bookUrl ? {
+          ...b,
+          durChapterIndex: chapter.index,
+          durChapterTitle: chapter.title
+        } : b))
+      }
+      saveBookProgress({ bookUrl: activeBook.bookUrl, index: chapter.index }).catch(() => {})
+    }
+    const touchCache = (key: string, value: string) => {
+      if (cacheStore.has(key)) cacheStore.delete(key)
+      cacheStore.set(key, value)
+      if (cacheStore.size > maxCacheSize) {
+        const oldestKey = cacheStore.keys().next().value
+        if (oldestKey !== undefined) {
+          cacheStore.delete(oldestKey)
+        }
+      }
+    }
+    const prefetchChapter = (targetIndex: number) => {
+      const target = currentChapters.find(c => c.index === targetIndex)
+      if (!target) return
+      const targetKey = `${activeBook.bookUrl}::${target.index}`
+      if (cacheStore.has(targetKey)) return
+      getBookContent({
+        bookUrl: activeBook.bookUrl,
+        chapterUrl: target.url,
+        index: target.index,
+        cache: 1,
+        bookSourceUrl: sourceUrl
+      })
+        .then((text) => {
+          touchCache(targetKey, text)
+        })
+        .catch(() => {})
+    }
+
+    if (cacheStore.has(cacheKey)) {
+      const cached = cacheStore.get(cacheKey) || ""
+      cacheStore.delete(cacheKey)
+      cacheStore.set(cacheKey, cached)
+      setContent(cached)
+      setContentError("")
+      setContentLoading(false)
+      updateProgress()
+      prefetchChapter(chapter.index - 1)
+      prefetchChapter(chapter.index + 1)
+      return
+    }
+
     setContentLoading(true)
     setContentError("")
-    
-    const sourceUrl = (activeBook as SearchBook).origin
-
     getBookContent({ 
       bookUrl: activeBook.bookUrl, 
       chapterUrl: chapter.url, 
       index: chapter.index,
       bookSourceUrl: sourceUrl 
     })
-      .then(setContent)
+      .then((text) => {
+        setContent(text)
+        touchCache(cacheKey, text)
+        updateProgress()
+        prefetchChapter(chapter.index - 1)
+        prefetchChapter(chapter.index + 1)
+      })
       .catch((e) => {
         setContentError(e.message)
         setContent(`获取章节内容失败：${e.message}`)
       })
       .finally(() => setContentLoading(false))
-  }, [viewMode, activeBook, activeChapterIndex, chapters, detailChapters])
+  }, [viewMode, activeBook, activeChapterIndex, chapters, detailChapters, books])
 
   const handleSearch = () => {
     if (!searchKey.trim()) return
@@ -402,8 +472,14 @@ const App = () => {
             <h3>我的书架</h3>
             {books.length > 0 ? (
               <div className="book-grid">
-                {books.map((book) => (
-                  <div key={book.bookUrl} className="book-item" onClick={() => handleOpenDetail(book)}>
+                {books.map((book) => {
+                  const hasProgress = Boolean(book.durChapterTitle) || book.durChapterIndex > 0
+                  return (
+                  <div
+                    key={book.bookUrl}
+                    className="book-item"
+                    onClick={() => hasProgress ? handleStartReading(book, book.durChapterIndex) : handleOpenDetail(book)}
+                  >
                     <div className="book-delete-btn" onClick={(e) => handleDeleteBook(e, book)}>×</div>
                     <div className="book-cover">
                       {book.coverUrl ? <img src={book.coverUrl} /> : <div className="cover-placeholder">{book.name[0]}</div>}
@@ -413,7 +489,7 @@ const App = () => {
                       <div className="book-author">{book.author}</div>
                     </div>
                   </div>
-                ))}
+                )})}
               </div>
             ) : (
               <div className="empty-state">
