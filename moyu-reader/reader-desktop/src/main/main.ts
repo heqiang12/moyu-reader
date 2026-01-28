@@ -10,6 +10,7 @@ const createWindow = () => {
     height: 800,
     webPreferences: {
       contextIsolation: true,
+      webSecurity: false,
       preload: join(__dirname, "../preload/preload.js")
     }
   })
@@ -33,6 +34,16 @@ app.whenReady().then(async () => {
       return res.ok
     } catch {
       return false
+    }
+  })
+
+  ipcMain.handle("fetch:url", async (_, url: string) => {
+    try {
+      const res = await fetch(url)
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      return await res.text()
+    } catch (e: any) {
+      throw new Error(e.message)
     }
   })
   createWindow()

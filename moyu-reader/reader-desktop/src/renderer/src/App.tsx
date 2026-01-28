@@ -46,6 +46,7 @@ const App = () => {
   const [savingBookUrl, setSavingBookUrl] = useState("")
   
   const [bookSourceText, setBookSourceText] = useState("")
+  const [importUrl, setImportUrl] = useState("")
   const [bookSourceStatus, setBookSourceStatus] = useState<"idle" | "success" | "error">("idle")
   const [bookSourceMessage, setBookSourceMessage] = useState("")
   const [bookSources, setBookSources] = useState<BookSource[]>([])
@@ -213,22 +214,34 @@ const App = () => {
       .finally(() => setSavingBookUrl(""))
   }
 
-  // 书源导入逻辑维持不变...
-  const handleImportSources = () => {
-    const raw = bookSourceText.trim()
-    if (!raw) return
+  const processSources = (raw: string) => {
     try {
-      const parsed = JSON.parse(raw)
-      const normalized = typeof parsed === "string" ? JSON.parse(parsed) : parsed
-      const sources = Array.isArray(normalized) ? normalized : normalized.bookSource ?? normalized
-      const payload = Array.isArray(sources) ? sources : [sources]
-      
+      const trimmed = raw.trim().replace(/^\uFEFF/, "")
+      let parsed: unknown = JSON.parse(trimmed)
+      if (typeof parsed === "string") {
+        parsed = JSON.parse(parsed)
+      }
+      if (parsed && typeof parsed === "object") {
+        const container = parsed as Record<string, unknown>
+        parsed = container.bookSource ?? container.bookSources ?? container
+      }
+      const list = Array.isArray(parsed) ? parsed : [parsed]
+      const payload = list.map((item) => {
+        if (typeof item === "string") {
+          return JSON.parse(item)
+        }
+        return item
+      })
+
       setBookSourceStatus("idle")
+      setBookSourceMessage("正在导入...")
       saveBookSources(payload)
         .then(() => {
           setBookSourceStatus("success")
           setBookSourceMessage(`成功导入 ${payload.length} 条书源`)
           loadBookSources()
+          setBookSourceText("")
+          setImportUrl("")
         })
         .catch(e => {
           setBookSourceStatus("error")
@@ -236,8 +249,57 @@ const App = () => {
         })
     } catch (e: any) {
       setBookSourceStatus("error")
-      setBookSourceMessage(e.message)
+      setBookSourceMessage(`解析失败: ${e.message}`)
     }
+  }
+
+  // 书源导入逻辑维持不变...
+  const handleImportSources = () => {
+    const raw = bookSourceText.trim()
+    if (!raw) return
+    processSources(raw)
+  }
+
+  const handleImportUrl = () => {
+    let url = importUrl.trim()
+    if (!url) return
+    
+    setBookSourceStatus("idle")
+    setBookSourceMessage("正在获取书源...")
+
+    // 尝试解开 allorigins 代理，如果在桌面端则直接请求原地址
+    if ((window as any).backend?.fetchUrl) {
+      if (url.includes('api.allorigins.win/raw?url=')) {
+        try {
+          const searchParams = new URL(url).searchParams
+          const targetUrl = searchParams.get('url')
+          if (targetUrl) url = targetUrl
+        } catch (e) {
+          // ignore
+        }
+      }
+    }
+    
+    const fetchPromise = (window as any).backend?.fetchUrl 
+      ? (window as any).backend.fetchUrl(url)
+      : fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`).then(res => {
+          if (!res.ok) {
+            if (res.status === 500 || res.status === 502 || res.status === 522) {
+              throw new Error(`代理服务器错误 (${res.status})，请尝试直接在桌面端运行或更换网络`)
+            }
+            throw new Error(`HTTP error! status: ${res.status}`)
+          }
+          return res.text()
+        })
+
+    fetchPromise
+      .then((text: string) => {
+        processSources(text)
+      })
+      .catch((e: any) => {
+        setBookSourceStatus("error")
+        setBookSourceMessage(`获取失败: ${e.message}`)
+      })
   }
   
   const handleDeleteSource = (source: BookSource) => {
@@ -434,10 +496,27 @@ const App = () => {
         {viewMode === "source" && (
            <section className="panel">
              <h3>书源管理</h3>
-             <textarea className="input-area" value={bookSourceText} onChange={e => setBookSourceText(e.target.value)} placeholder="粘贴书源JSON..." />
-             <div className="actions">
-                <button className="btn" onClick={handleImportSources}>导入</button>
-                <div className="chip">{bookSourceMessage}</div>
+             <div className="import-section">
+                <div className="import-group">
+                    <input 
+                      className="url-input" 
+                      value={importUrl} 
+                      onChange={e => setImportUrl(e.target.value)} 
+                      placeholder="输入书源 URL (例如 https://.../shuyuan.json)" 
+                    />
+                    <button className="btn" onClick={handleImportUrl}>URL 导入</button>
+                </div>
+                <div className="divider"><span>或</span></div>
+                <textarea 
+                  className="input-area" 
+                  value={bookSourceText} 
+                  onChange={e => setBookSourceText(e.target.value)} 
+                  placeholder="粘贴书源 JSON 内容..." 
+                />
+                <div className="actions">
+                    <button className="btn secondary" onClick={handleImportSources}>粘贴导入</button>
+                    {bookSourceMessage && <div className={`chip ${bookSourceStatus === "error" ? "danger" : ""}`}>{bookSourceMessage}</div>}
+                </div>
              </div>
              <div className="search-results">
                 {bookSources.map(s => (
