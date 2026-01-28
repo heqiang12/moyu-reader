@@ -41,6 +41,9 @@ const App = () => {
   const [bookSourceLoading, setBookSourceLoading] = useState(false)
   const [bookSourceError, setBookSourceError] = useState("")
   const [deletingSourceUrl, setDeletingSourceUrl] = useState("")
+  const [theme, setTheme] = useState<"light" | "sepia" | "dark">("light")
+  const [fontSize, setFontSize] = useState(18)
+  const [showToc, setShowToc] = useState(false)
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
