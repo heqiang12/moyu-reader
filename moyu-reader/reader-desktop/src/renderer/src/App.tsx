@@ -339,6 +339,10 @@ const App = () => {
   }
 
   const isReading = viewMode === "reading"
+  const normalizedContent = content.replace(/\r/g, "").replace(/\n+/g, "")
+  const contentParagraphs = (normalizedContent.match(/[^。！？!?]+[。！？!?]+|[^。！？!?]+$/g) || [])
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean)
 
   return (
     <div className="app" data-theme={theme}>
@@ -567,9 +571,17 @@ const App = () => {
                       </div>
                    </div>
                 </div>
-                <div className="reader-body" style={{fontSize: `${fontSize}px`}}>
-                   {contentLoading ? "加载中..." : contentError ? contentError : <div className="content-text">{content}</div>}
-                </div>
+               <div className="reader-body" style={{fontSize: `${fontSize}px`}}>
+                  {contentLoading ? "加载中..." : contentError ? contentError : (
+                    <div className="content-text">
+                      {contentParagraphs.map((paragraph, index) => (
+                        <p key={`${index}-${paragraph.slice(0, 8)}`} className="content-paragraph">
+                          {paragraph}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+               </div>
                 <div className="reader-footer">
                    <button className="btn secondary" disabled={activeChapterIndex===0} onClick={()=>setActiveChapterIndex(i => (i||0)-1)}>上一章</button>
                    <button className="btn secondary" onClick={()=>setActiveChapterIndex(i => (i||0)+1)}>下一章</button>
