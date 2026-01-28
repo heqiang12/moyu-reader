@@ -100,8 +100,11 @@ export const getBookContent = async (params: {
 }
 
 export const searchBook = async (key: string, page = 1): Promise<SearchBook[]> => {
-  const q = new URLSearchParams({ key, page: String(page) }).toString()
-  return request<SearchBook[]>(`/reader3/searchBook?${q}`)
+  const res = await request<{ list: SearchBook[]; lastIndex: number }>("/reader3/searchBookMulti", {
+    method: "POST",
+    body: JSON.stringify({ key, searchSize: 20 })
+  })
+  return res.list
 }
 
 export const saveBookSources = async (sources: unknown[]): Promise<void> => {
