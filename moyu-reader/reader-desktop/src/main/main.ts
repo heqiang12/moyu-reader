@@ -14,7 +14,7 @@ const createWindow = () => {
     }
   })
 
-  const devServerUrl = process.env.VITE_DEV_SERVER_URL
+  const devServerUrl = process.env.VITE_DEV_SERVER_URL || (!app.isPackaged ? "http://localhost:5173/" : "")
   if (devServerUrl) {
     mainWindow.loadURL(devServerUrl)
   } else {
