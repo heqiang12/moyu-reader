@@ -816,8 +816,6 @@ const App = () => {
             <button className={viewMode === "source" ? "active" : ""} onClick={() => setViewMode("source")}>
               书源
             </button>
-            <button onClick={handleOpenStealth}>隐蔽</button>
-            <button onClick={handleMinimizeToTray}>托盘</button>
             <button className={viewMode === "settings" ? "active" : ""} onClick={() => setViewMode("settings")}>
               设置
             </button>
