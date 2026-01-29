@@ -1110,17 +1110,27 @@ const App = () => {
         {viewMode === "reading" && activeBook && (
           <div className={`reader-view ${showToc ? "with-toc" : ""}`}>
              {showToc && (
-               <div className="reader-sidebar">
-                  <div className="panel toc-panel">
-                     <div className="toc-list">
-                        {chapters.map(c => (
-                           <div key={c.index} className={`toc-item ${c.index === activeChapterIndex ? "active" : ""}`} onClick={() => setActiveChapterIndex(c.index)}>
-                              {c.title}
-                           </div>
-                        ))}
-                     </div>
-                  </div>
-               </div>
+               <>
+                 <div className="reader-overlay" onClick={() => setShowToc(false)}></div>
+                 <div className="reader-sidebar">
+                    <div className="panel toc-panel">
+                       <div className="toc-list">
+                          {chapters.map(c => (
+                             <div 
+                               key={c.index} 
+                               className={`toc-item ${c.index === activeChapterIndex ? "active" : ""}`} 
+                               onClick={() => {
+                                 setActiveChapterIndex(c.index)
+                                 setShowToc(false)
+                               }}
+                             >
+                                {c.title}
+                             </div>
+                          ))}
+                       </div>
+                    </div>
+                 </div>
+               </>
              )}
              <div className="reader-main">
                 <div className="reader-header">
