@@ -50,6 +50,7 @@ const App = () => {
   const [stealthLines, setStealthLines] = useState<string[]>([])
   const [stealthLineIndex, setStealthLineIndex] = useState(0)
   const [stealthVisible, setStealthVisible] = useState(false)
+  const [showStealthSettings, setShowStealthSettings] = useState(false)
   const pendingStealthIndexRef = useRef<"last" | "first" | null>(null)
   const stealthLinesRef = useRef<string[]>([])
   const stealthLineIndexRef = useRef(0)
@@ -231,26 +232,7 @@ const App = () => {
   }, [viewMode])
 
   // 进入详情页
-  const handleOpenDetail = (book: Book | SearchBook) => {
-    // 记录来源，用于返回和左侧菜单高亮
-    if (viewMode === "bookshelf" || viewMode === "discovery") {
-      setPreviousView(viewMode)
-    }
-    setActiveBook(book)
-    setViewMode("detail")
-    setDetailLoading(true)
-    setDetailChapters([])
-    
-    // 如果是搜索结果，可能需要传 origin 作为 sourceUrl
-    const sourceUrl = (book as SearchBook).origin
-    
-    getChapterList(book.bookUrl, sourceUrl)
-      .then((list) => {
-        setDetailChapters(list)
-      })
-      .catch(console.error)
-      .finally(() => setDetailLoading(false))
-  }
+
 
   // 开始阅读（从详情页或书架）
   const handleStartReading = (book: Book | SearchBook, chapterIndex: number) => {
@@ -434,7 +416,14 @@ const App = () => {
     }
   }, [isStealthMode])
 
-  
+  useEffect(() => {
+    if (!isStealthMode) return
+    const stealthApi = (window as any).stealth
+    if (!stealthApi?.setPassthrough) return
+    if (showStealthSettings) {
+      stealthApi.setPassthrough(false)
+    }
+  }, [isStealthMode, showStealthSettings])
 
   useEffect(() => {
      if (viewMode === "reading" && activeBook) {
@@ -522,8 +511,37 @@ const App = () => {
       .catch(e => showAlert("加入失败", e.message))
       .finally(() => setSavingBookUrl(""))
   }
+  const handleOpenDetail = (book: Book | SearchBook) => {
+    // 记录来源，用于返回和左侧菜单高亮
+    if (viewMode === "bookshelf" || viewMode === "discovery") {
+      setPreviousView(viewMode)
+    }
+    setActiveBook(book)
+    setViewMode("detail")
+    setDetailLoading(true)
+    setDetailChapters([])
+    
+    // 如果是搜索结果，可能需要传 origin 作为 sourceUrl
+    const sourceUrl = (book as SearchBook).origin
+    
+    getChapterList(book.bookUrl, sourceUrl)
+      .then((list) => {
+        setDetailChapters(list)
+      })
+      .catch(console.error)
+      .finally(() => setDetailLoading(false))
 
-
+    // 关键逻辑：填充可用书源
+    const searchBook = book as SearchBook & { sources?: SearchBook[] }
+    if (searchBook.sources && searchBook.sources.length > 0) {
+        setAvailableSources(searchBook.sources)
+    } else {
+        setAvailableSources([]) 
+        getAvailableBookSource(book.bookUrl)
+            .then(list => setAvailableSources(list))
+            .catch(() => {})
+    }
+  }
 
   const [availableSources, setAvailableSources] = useState<SearchBook[]>([])
   
@@ -724,10 +742,15 @@ const App = () => {
         style={{ background: stealthBackground }}
         onMouseEnter={() => (window as any).stealth?.setPassthrough(false)}
         onMouseLeave={() => {
+          if (showStealthSettings) return
           ;(window as any).stealth?.setPassthrough(true)
+          ;(window as any).stealth?.hide?.()
         }}
       >
         <div className="stealth-drag-bar" />
+        <div className="stealth-toolbar">
+          <button className="stealth-btn" onClick={() => setShowStealthSettings((v) => !v)}>设置</button>
+        </div>
         <div className="stealth-line" style={{ fontSize: `${stealthSettings.fontSize}px` }} onClick={handleStealthNext} onWheel={(e) => { e.deltaY > 0 ? handleStealthNext() : handleStealthPrev() }}>
           {stealthText}
         </div>
@@ -735,6 +758,40 @@ const App = () => {
           <span>{activeBook?.name}</span>
           <span>{(chapters.find(c => c.index === activeChapterIndex))?.title || ""}</span>
         </div>
+        {showStealthSettings && (
+          <div className="stealth-settings">
+            <div className="stealth-settings-header">
+              <span>隐蔽设置</span>
+              <button className="stealth-btn" onClick={() => setShowStealthSettings(false)}>关闭</button>
+            </div>
+            <div className="stealth-settings-body">
+              <div className="stealth-settings-row">
+                <label>字体大小</label>
+                <input type="range" min={12} max={36} value={stealthSettings.fontSize} onChange={(e) => setStealthSettings(prev => ({ ...prev, fontSize: Number(e.target.value) }))} />
+                <input type="number" min={12} max={36} value={stealthSettings.fontSize} onChange={(e) => setStealthSettings(prev => ({ ...prev, fontSize: Number(e.target.value) }))} />
+              </div>
+              <div className="stealth-settings-row">
+                <label>单行字数</label>
+                <input type="range" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
+                <input type="number" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
+              </div>
+              <div className="stealth-settings-row">
+                <label>背景透明</label>
+                <input type="range" min={0.1} max={0.9} step={0.05} value={stealthSettings.opacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, opacity: Number(e.target.value) }))} />
+                <input type="number" min={0.1} max={0.9} step={0.05} value={stealthSettings.opacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, opacity: Number(e.target.value) }))} />
+              </div>
+              <div className="stealth-settings-row">
+                <label>背景颜色</label>
+                <input type="color" value={stealthSettings.background} onChange={(e) => setStealthSettings(prev => ({ ...prev, background: e.target.value }))} />
+              </div>
+              <div className="stealth-settings-row">
+                <label>窗口尺寸</label>
+                <input type="number" min={280} max={900} value={stealthSettings.width} onChange={(e) => setStealthSettings(prev => ({ ...prev, width: Number(e.target.value) }))} />
+                <input type="number" min={50} max={200} value={stealthSettings.height} onChange={(e) => setStealthSettings(prev => ({ ...prev, height: Number(e.target.value) }))} />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     )
   }
@@ -867,50 +924,70 @@ const App = () => {
         )}
 
         {viewMode === "detail" && activeBook && (
-          <section className="panel detail-panel">
-            <div className="detail-header" style={{ marginBottom: 20 }}>
+          <section className="panel detail-panel redesign">
+            <div className="detail-nav">
               <button className="btn secondary small" onClick={() => setViewMode(previousView)}>
-                 ← 返回{previousView === "bookshelf" ? "书架" : "列表"}
+                 ← 返回{previousView === "bookshelf" ? "书架" : "主页"}
               </button>
             </div>
-            <div className="detail-header">
+            
+            <div className="detail-hero">
                 <div className="book-cover large">
                    {activeBook.coverUrl ? <img src={activeBook.coverUrl} /> : <div className="cover-placeholder">{activeBook.name[0]}</div>}
                 </div>
-                <div className="detail-info">
-                   <h2>{activeBook.name}</h2>
-                   <p className="author">{activeBook.author}</p>
-                   <div className="origin-selector" style={{display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16}}>
-                        <span>当前书源:</span>
+                <div className="detail-info-card">
+                   <h1 className="detail-title">{activeBook.name}</h1>
+                   <div className="detail-meta-row">
+                      <span className="detail-author">{activeBook.author}</span>
+                      <span className="meta-sep">•</span>
+                      <div className="detail-source-chip">
+                        <span className="label">当前源:</span>
                         {availableSources.length > 1 ? (
                             <select 
+                                className="source-picker"
                                 value={activeBook.origin} 
                                 onChange={(e) => {
                                     const target = availableSources.find(s => s.origin === e.target.value)
                                     if(target) handleSwitchSource(target)
                                 }}
-                                style={{padding: '4px 8px', borderRadius: 4, border: '1px solid var(--border-color)', background: 'var(--panel-background)', color: 'var(--text-color)'}}
                             >
                                 {availableSources.map(s => (
                                     <option key={s.origin} value={s.origin}>{s.originName}</option>
                                 ))}
                             </select>
                         ) : (
-                            <span>{(activeBook as SearchBook).originName || "本地"}</span>
+                            <span className="source-name">{(activeBook as SearchBook).originName || "内置"}</span>
                         )}
+                      </div>
                    </div>
-                   <div className="actions">
-                      <button className="btn" onClick={() => handleSaveBook(activeBook as SearchBook)}>加入书架</button>
-                      <button className="btn secondary" onClick={() => handleStartReading(activeBook, 0)}>开始阅读</button>
+                   
+                   <div className="detail-actions-bar">
+                      <button className="btn primary" onClick={() => handleSaveBook(activeBook as SearchBook)}>
+                        {books.some(b => b.bookUrl === activeBook.bookUrl) ? "已在书架" : "加入书架"}
+                      </button>
+                      <button className="btn btn-outline" onClick={() => handleStartReading(activeBook, 0)}>开始阅读</button>
+                   </div>
+
+                   <div className="detail-description">
+                      <h3>内容简介</h3>
+                      <p>{(activeBook as any).intro || "正在努力加载书籍简介..."}</p>
                    </div>
                 </div>
              </div>
-             <div className="detail-chapters">
-                <h3>目录 ({detailChapters.length})</h3>
-                {detailLoading ? <div>加载目录中...</div> : (
-                  <div className="toc-list">
+
+             <div className="detail-toc-section">
+                <div className="section-header">
+                   <h3>正文目录 <span className="chapter-count">({detailChapters.length})</span></h3>
+                </div>
+                {detailLoading ? (
+                  <div className="detail-loading">
+                    <div className="loader"></div>
+                    <span>由于目录较多，请耐心等待...</span>
+                  </div>
+                ) : (
+                  <div className="toc-grid-container">
                     {detailChapters.map((c) => (
-                      <div key={c.index} className="toc-item" onClick={() => handleStartReading(activeBook, c.index)}>
+                      <div key={c.index} className="toc-grid-item" onClick={() => handleStartReading(activeBook, c.index)}>
                         {c.title}
                       </div>
                     ))}
