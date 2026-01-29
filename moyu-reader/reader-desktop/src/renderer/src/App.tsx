@@ -50,7 +50,6 @@ const App = () => {
   const [stealthLines, setStealthLines] = useState<string[]>([])
   const [stealthLineIndex, setStealthLineIndex] = useState(0)
   const [stealthVisible, setStealthVisible] = useState(false)
-  const [showStealthSettings, setShowStealthSettings] = useState(false)
   const pendingStealthIndexRef = useRef<"last" | "first" | null>(null)
   const stealthLinesRef = useRef<string[]>([])
   const stealthLineIndexRef = useRef(0)
@@ -435,14 +434,7 @@ const App = () => {
     }
   }, [isStealthMode])
 
-  useEffect(() => {
-    if (!isStealthMode) return
-    const stealthApi = (window as any).stealth
-    if (!stealthApi?.setPassthrough) return
-    if (showStealthSettings) {
-      stealthApi.setPassthrough(false)
-    }
-  }, [isStealthMode, showStealthSettings])
+  
 
   useEffect(() => {
      if (viewMode === "reading" && activeBook) {
@@ -732,15 +724,10 @@ const App = () => {
         style={{ background: stealthBackground }}
         onMouseEnter={() => (window as any).stealth?.setPassthrough(false)}
         onMouseLeave={() => {
-          if (showStealthSettings) return
           ;(window as any).stealth?.setPassthrough(true)
-          ;(window as any).stealth?.hide?.()
         }}
       >
         <div className="stealth-drag-bar" />
-        <div className="stealth-toolbar">
-          <button className="stealth-btn" onClick={() => setShowStealthSettings((v) => !v)}>设置</button>
-        </div>
         <div className="stealth-line" style={{ fontSize: `${stealthSettings.fontSize}px` }} onClick={handleStealthNext} onWheel={(e) => { e.deltaY > 0 ? handleStealthNext() : handleStealthPrev() }}>
           {stealthText}
         </div>
@@ -748,40 +735,6 @@ const App = () => {
           <span>{activeBook?.name}</span>
           <span>{(chapters.find(c => c.index === activeChapterIndex))?.title || ""}</span>
         </div>
-        {showStealthSettings && (
-          <div className="stealth-settings">
-            <div className="stealth-settings-header">
-              <span>隐蔽设置</span>
-              <button className="stealth-btn" onClick={() => setShowStealthSettings(false)}>关闭</button>
-            </div>
-            <div className="stealth-settings-body">
-              <div className="stealth-settings-row">
-                <label>字体大小</label>
-                <input type="range" min={12} max={36} value={stealthSettings.fontSize} onChange={(e) => setStealthSettings(prev => ({ ...prev, fontSize: Number(e.target.value) }))} />
-                <input type="number" min={12} max={36} value={stealthSettings.fontSize} onChange={(e) => setStealthSettings(prev => ({ ...prev, fontSize: Number(e.target.value) }))} />
-              </div>
-              <div className="stealth-settings-row">
-                <label>单行字数</label>
-                <input type="range" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
-                <input type="number" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
-              </div>
-              <div className="stealth-settings-row">
-                <label>背景透明</label>
-                <input type="range" min={0.1} max={0.9} step={0.05} value={stealthSettings.opacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, opacity: Number(e.target.value) }))} />
-                <input type="number" min={0.1} max={0.9} step={0.05} value={stealthSettings.opacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, opacity: Number(e.target.value) }))} />
-              </div>
-              <div className="stealth-settings-row">
-                <label>背景颜色</label>
-                <input type="color" value={stealthSettings.background} onChange={(e) => setStealthSettings(prev => ({ ...prev, background: e.target.value }))} />
-              </div>
-              <div className="stealth-settings-row">
-                <label>窗口尺寸</label>
-                <input type="number" min={280} max={900} value={stealthSettings.width} onChange={(e) => setStealthSettings(prev => ({ ...prev, width: Number(e.target.value) }))} />
-                <input type="number" min={50} max={200} value={stealthSettings.height} onChange={(e) => setStealthSettings(prev => ({ ...prev, height: Number(e.target.value) }))} />
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     )
   }
