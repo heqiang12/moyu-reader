@@ -21,5 +21,11 @@ contextBridge.exposeInMainWorld("stealth", {
 
 contextBridge.exposeInMainWorld("app", {
   minimizeToTray: () => ipcRenderer.invoke("app:minimizeToTray"),
-  showMain: () => ipcRenderer.invoke("app:showMain")
+  showMain: () => ipcRenderer.invoke("app:showMain"),
+  getCloseAction: () => ipcRenderer.invoke("app:getCloseAction"),
+  setCloseAction: (action: 'ask' | 'exit' | 'hide') => ipcRenderer.invoke("app:setCloseAction", action),
+  confirmClose: (action: 'exit' | 'hide', remember: boolean) => ipcRenderer.invoke("app:confirmClose", action, remember),
+  onRequestClose: (handler: () => void) => {
+    ipcRenderer.on("app:request-close", () => handler())
+  }
 })

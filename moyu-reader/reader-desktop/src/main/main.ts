@@ -1,11 +1,50 @@
 import { app, BrowserWindow, ipcMain, globalShortcut, Menu, Tray, nativeImage } from "electron"
-import { existsSync } from "fs"
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs"
 import { join } from "path"
 import { ensureBackend, stopBackend } from "./backend"
 
 let mainWindow: BrowserWindow | null = null
 let stealthWindow: BrowserWindow | null = null
 let tray: Tray | null = null
+let closeAction: 'ask' | 'exit' | 'hide' = 'ask'
+let isQuitting = false
+
+const log = (msg: string) => {
+  try {
+    const logPath = join(app.getPath("userData"), "debug.log")
+    // Simple append
+    writeFileSync(logPath, `[${new Date().toISOString()}] ${msg}\n`, { flag: 'a' })
+  } catch {}
+}
+
+const getSettingsPath = () => {
+  const dir = join(app.getPath("userData"), "settings")
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+  return join(dir, "app-settings.json")
+}
+
+const loadSettings = () => {
+  const path = getSettingsPath()
+  if (existsSync(path)) {
+    try {
+      const data = JSON.parse(readFileSync(path, 'utf-8'))
+      log(`Loaded settings: ${JSON.stringify(data)}`)
+      if (data.closeAction) closeAction = data.closeAction
+    } catch (e) {
+      log(`Error loading settings: ${e}`)
+    }
+  } else {
+    log("No settings file found, using defaults")
+  }
+}
+
+const saveSettings = () => {
+  const path = getSettingsPath()
+  try {
+    writeFileSync(path, JSON.stringify({ closeAction }), 'utf-8')
+    log(`Saved settings: closeAction=${closeAction}`)
+  } catch {}
+}
 
 const showMainWindow = () => {
   if (!mainWindow) return false
@@ -31,7 +70,13 @@ const ensureTray = async () => {
     { label: "显示主界面", click: () => showMainWindow() },
     { label: "隐藏主界面", click: () => mainWindow?.hide() },
     { type: "separator" },
-    { label: "退出", click: () => app.quit() }
+    { 
+      label: "退出应用", 
+      click: () => {
+        isQuitting = true
+        app.quit()
+      } 
+    }
   ]))
   return tray
 }
@@ -44,13 +89,7 @@ const minimizeToTray = async () => {
 }
 
 const resolvePreloadPath = () => {
-  const candidates = [
-    join(__dirname, "../preload/preload.js"),
-    join(__dirname, "../../preload/preload.js"),
-    join(app.getAppPath(), "out/preload/preload.js"),
-    join(app.getAppPath(), "preload/preload.js")
-  ]
-  return candidates.find(existsSync) || join(__dirname, "../preload/preload.js")
+  return join(__dirname, "../preload/preload.js")
 }
 
 const createWindow = () => {
@@ -71,6 +110,21 @@ const createWindow = () => {
   } else {
     mainWindow.loadFile(join(__dirname, "../renderer/index.html"))
   }
+
+  mainWindow.on('close', (e) => {
+    log(`Window closing. isQuitting=${isQuitting}, closeAction=${closeAction}`)
+    if (isQuitting) return
+    
+    if (closeAction === 'ask') {
+      log("Preventing close, asking user")
+      e.preventDefault()
+      mainWindow?.webContents.send('app:request-close')
+    } else if (closeAction === 'hide') {
+      log("Preventing close, hiding to tray")
+      e.preventDefault()
+      void minimizeToTray()
+    }
+  })
 
   stealthWindow = new BrowserWindow({
     width: 480,
@@ -97,6 +151,8 @@ const createWindow = () => {
 }
 
 app.whenReady().then(async () => {
+  log("App ready")
+  loadSettings()
   await ensureBackend()
   ipcMain.handle("backend:health", async () => {
     try {
@@ -126,6 +182,31 @@ app.whenReady().then(async () => {
   })
   ipcMain.handle("app:showMain", async () => {
     return showMainWindow()
+  })
+
+  ipcMain.handle("app:getCloseAction", async () => {
+    return closeAction
+  })
+
+  ipcMain.handle("app:setCloseAction", async (_, action: 'ask' | 'exit' | 'hide') => {
+    closeAction = action
+    saveSettings()
+    return true
+  })
+
+  ipcMain.handle("app:confirmClose", async (_, action: 'exit' | 'hide', remember: boolean) => {
+    if (remember) {
+      closeAction = action
+      saveSettings()
+    }
+    
+    if (action === 'exit') {
+      isQuitting = true
+      app.quit()
+    } else {
+      void minimizeToTray()
+    }
+    return true
   })
   
   ipcMain.handle("stealth:setPassthrough", async (_, enable: boolean) => {

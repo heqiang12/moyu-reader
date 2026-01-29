@@ -63,6 +63,18 @@ const App = () => {
     opacity: 0.45,
     background: "#0f172a"
   })
+
+  // 关闭行为管理
+  const [closeAction, setGlobalCloseAction] = useState<'ask' | 'exit' | 'hide'>('ask')
+  const [showCloseDialog, setShowCloseDialog] = useState(false)
+  const [rememberClose, setRememberClose] = useState(false)
+
+  const handleConfirmClose = (action: 'exit' | 'hide') => {
+    if ((window as any).app?.confirmClose) {
+      (window as any).app.confirmClose(action, rememberClose)
+    }
+    setShowCloseDialog(false)
+  }
   
   const [searchKey, setSearchKey] = useState("")
   const [searchResults, setSearchResults] = useState<SearchBook[]>([])
@@ -165,6 +177,17 @@ const App = () => {
   useEffect(() => {
     health().then(setBackendReady)
     loadBookshelf()
+
+    const appApi = (window as any).app
+    if (appApi?.getCloseAction) {
+      appApi.getCloseAction().then(setGlobalCloseAction)
+    }
+    if (appApi?.onRequestClose) {
+      appApi.onRequestClose(() => {
+        console.log("Renderer received close request")
+        setShowCloseDialog(true)
+      })
+    }
   }, [])
 
   useEffect(() => {
@@ -703,14 +726,6 @@ const App = () => {
     })
   }
 
-  const handleMinimizeToTray = () => {
-    const appApi = (window as any).app
-    if (appApi?.minimizeToTray) {
-      appApi.minimizeToTray()
-      return
-    }
-    showAlert("无法最小化到托盘", "当前环境不支持托盘")
-  }
 
   const handleOpenStealth = async () => {
     const stealthApi = (window as any).stealth
@@ -1139,7 +1154,7 @@ const App = () => {
                    </div>
                    <div className="reader-settings">
                       <button className="btn small" onClick={handleOpenStealth}>隐蔽</button>
-                      <button className="btn small" onClick={handleMinimizeToTray}>托盘</button>
+                      
                       <button className="btn small" onClick={() => setShowToc(!showToc)}>目录</button>
                       {availableSources.length > 0 && (
                            <div className="reader-source-switch">
@@ -1186,7 +1201,59 @@ const App = () => {
           </div>
         )}
 
-        {viewMode === "settings" && <div className="panel"><h3>设置</h3><p>功能开发中...</p></div>}
+        {viewMode === "settings" && (
+          <div className="panel settings-panel">
+            <h3>应用设置</h3>
+            <section className="setting-section">
+              <h4>窗口关闭行为</h4>
+              <div className="setting-options">
+                <label className="radio-label">
+                  <input 
+                    type="radio" 
+                    name="closeAction" 
+                    value="ask" 
+                    checked={closeAction === 'ask'} 
+                    onChange={() => {
+                      setGlobalCloseAction('ask')
+                      ;(window as any).app?.setCloseAction('ask')
+                    }} 
+                  />
+                  每次询问
+                </label>
+                <label className="radio-label">
+                  <input 
+                    type="radio" 
+                    name="closeAction" 
+                    value="hide" 
+                    checked={closeAction === 'hide'} 
+                    onChange={() => {
+                      setGlobalCloseAction('hide')
+                      ;(window as any).app?.setCloseAction('hide')
+                    }} 
+                  />
+                  最小化至托盘
+                </label>
+                <label className="radio-label">
+                  <input 
+                    type="radio" 
+                    name="closeAction" 
+                    value="exit" 
+                    checked={closeAction === 'exit'} 
+                    onChange={() => {
+                      setGlobalCloseAction('exit')
+                      ;(window as any).app?.setCloseAction('exit')
+                    }} 
+                  />
+                  直接退出程序
+                </label>
+              </div>
+            </section>
+            <section className="setting-section">
+              <h4>数据管理</h4>
+              <button className="btn secondary small" onClick={() => confirmAction("清空缓存", "确定要清空所有已缓存的章节内容吗？", () => contentCacheRef.current.clear())}>清空正文缓存</button>
+            </section>
+          </div>
+        )}
       </main>
 
       {/* Global Modal */}
@@ -1204,6 +1271,37 @@ const App = () => {
                     </button>
                 </div>
             </div>
+        </div>
+      )}
+
+      {/* Close Action Dialog */}
+      {showCloseDialog && (
+        <div className="modal-overlay">
+          <div className="modal-content close-confirm-modal">
+            <div className="modal-header">退出确认</div>
+            <div className="modal-body">
+              <p>您确定要退出 Moyu Reader 吗？</p>
+              <div className="close-choice">
+                <button className="btn secondary btn-block" onClick={() => handleConfirmClose('hide')}>
+                  最小化至托盘 (后台运行)
+                </button>
+                <button className="btn danger btn-block" onClick={() => handleConfirmClose('exit')}>
+                  直接退出程序
+                </button>
+              </div>
+              <label className="remember-choice">
+                <input 
+                  type="checkbox" 
+                  checked={rememberClose} 
+                  onChange={e => setRememberClose(e.target.checked)} 
+                />
+                下次不再询问（可在设置中更改）
+              </label>
+            </div>
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={() => setShowCloseDialog(false)}>取消</button>
+            </div>
+          </div>
         </div>
       )}
 
