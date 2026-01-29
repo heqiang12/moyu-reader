@@ -168,10 +168,10 @@ export const deleteAllBookSources = async (): Promise<void> => {
   })
 }
 
-export const saveBook = async (book: SearchBook): Promise<Book> => {
+export const saveBook = async (book: SearchBook, sources?: SearchBook[]): Promise<Book> => {
   return request<Book>("/reader3/saveBook", {
     method: "POST",
-    body: JSON.stringify(book)
+    body: JSON.stringify({ ...book, sources })
   })
 }
 
@@ -225,10 +225,10 @@ export const searchBookSSE = (
   return () => es.close()
 }
 
-export const getAvailableBookSource = async (bookUrl: string): Promise<SearchBook[]> => {
+export const getAvailableBookSource = async (bookUrl: string, refresh = 0): Promise<SearchBook[]> => {
   return request<SearchBook[]>("/reader3/getAvailableBookSource", {
     method: "POST",
-    body: JSON.stringify({ url: bookUrl })
+    body: JSON.stringify({ url: bookUrl, refresh })
   })
 }
 

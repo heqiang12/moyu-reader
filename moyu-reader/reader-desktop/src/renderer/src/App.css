@@ -582,6 +582,26 @@ h3 {
 .theme-btn.sepia { background: #F5E6D3; }
 .theme-btn.dark { background: #0F172A; }
 
+.reader-source-switch {
+  display: flex;
+  align-items: center;
+}
+
+.reader-source-switch select {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-panel);
+  color: var(--color-text-main);
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+
+.reader-source-switch select:hover {
+  border-color: var(--color-primary);
+}
+
 .reader-body {
   flex: 1;
   overflow-y: auto;
@@ -1191,3 +1211,4 @@ h3 {
     justify-content: center;
   }
 }
+.btn-refresh { background: none; border: none; cursor: pointer; font-size: 14px; padding: 2px 4px; border-radius: 4px; display: flex; align-items: center; justify-content: center; transition: background 0.2s; } .btn-refresh:hover { background: rgba(0, 0, 0, 0.05); } .detail-source-chip { display: flex; align-items: center; gap: 4px; }

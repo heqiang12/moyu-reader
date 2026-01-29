@@ -501,9 +501,12 @@ const App = () => {
     )
   }
 
-  const handleSaveBook = (book: SearchBook) => {
+  const handleSaveBook = (book: SearchBook & { sources?: SearchBook[] }) => {
     setSavingBookUrl(book.bookUrl)
-    saveBook(book)
+    // 优先使用传入的 sources，如果没有则使用当前聚合的 availableSources
+    const targetSources = (book.sources && book.sources.length > 0) ? book.sources : availableSources
+    
+    saveBook(book, targetSources)
       .then((saved) => {
         setBooks(prev => [saved, ...prev])
         showToast(`《${saved.name}》已加入书架`)
@@ -550,33 +553,26 @@ const App = () => {
       if (activeBook.bookUrl === targetSource.bookUrl) return
 
       try {
-          // If it's in bookshelf (has origin), we use changeBookSource API which updates the DB
-          // If it's just a search result preview, we just switch the activeBook view?
-          // The requirements say "Switch source in Detail and Reading".
-          // For Reading, it implies the book is likely in bookshelf? Or we can read directly from search.
-          // If we are reading a SearchBook, we can just switch to another SearchBook.
-          
-          const isSaved = books.some(b => b.bookUrl === activeBook.bookUrl || b.name === activeBook.name) // Approximate check
+          const isSaved = books.some(b => b.bookUrl === activeBook.bookUrl || b.name === activeBook.name)
           
           if (isSaved) {
               const updatedBook = await changeBookSource(activeBook.bookUrl, targetSource.bookUrl, targetSource.origin)
-              // Update local state
               setActiveBook(updatedBook)
               setBooks(prev => prev.map(b => b.bookUrl === activeBook.bookUrl ? updatedBook : b))
               showToast("换源成功")
               
-              // Refresh chapters
               setDetailLoading(true)
-              getChapterList(updatedBook.bookUrl).then(setDetailChapters).finally(() => setDetailLoading(false))
-              
-              // If reading, content needs refresh? 
-              // If we are in detail view, we just refreshed chapters.
-              // If we are in reading view...
+              const list = await getChapterList(updatedBook.bookUrl)
+              setDetailChapters(list)
+              if (viewMode === "reading") setChapters(list) // 关键：如果在阅读中，同步更新阅读目录
+              setDetailLoading(false)
           } else {
-              // Just preview switching
               setActiveBook(targetSource)
               setDetailLoading(true)
-              getChapterList(targetSource.bookUrl).then(setDetailChapters).finally(() => setDetailLoading(false))
+              const list = await getChapterList(targetSource.bookUrl)
+              setDetailChapters(list)
+              if (viewMode === "reading") setChapters(list) // 关键：同步更新
+              setDetailLoading(false)
           }
       } catch (e: any) {
           showAlert("换源失败", e.message)
@@ -958,6 +954,22 @@ const App = () => {
                         ) : (
                             <span className="source-name">{(activeBook as SearchBook).originName || "内置"}</span>
                         )}
+                        <button 
+                           className="btn-refresh" 
+                           title="刷新书源" 
+                           onClick={() => {
+                               setDetailLoading(true)
+                               getAvailableBookSource(activeBook.bookUrl, 1)
+                                   .then(list => {
+                                       setAvailableSources(list)
+                                       showToast(`已发现 ${list.length} 个书源`)
+                                   })
+                                   .catch(e => showAlert("刷新失败", e.message))
+                                   .finally(() => setDetailLoading(false))
+                           }}
+                        >
+                           🔄
+                        </button>
                       </div>
                    </div>
                    
@@ -1121,26 +1133,25 @@ const App = () => {
                       <button className="btn small" onClick={handleOpenStealth}>隐蔽</button>
                       <button className="btn small" onClick={handleMinimizeToTray}>托盘</button>
                       <button className="btn small" onClick={() => setShowToc(!showToc)}>目录</button>
-                       {availableSources.length > 1 && (
-                            <div className="reader-source-switch" style={{display: 'inline-block'}}>
-                                <select 
-                                    value={activeBook.origin} 
-                                    onChange={(e) => {
-                                        const target = availableSources.find(s => s.origin === e.target.value)
-                                        if(target) handleSwitchSource(target)
-                                    }}
-                                    style={{padding: '4px', borderRadius: 4, height: 28 }}
-                                >
-                                    {availableSources.map(s => (
-                                        <option key={s.origin} value={s.origin}>{s.originName}</option>
-                                    ))}
-                                </select>
-                            </div>
-                       )}
-                       <div className="setting-group theme-toggles">
-                          <button className={`theme-btn light ${theme==="light"?"active":""}`} onClick={()=>setTheme("light")}></button>
-                          <button className={`theme-btn sepia ${theme==="sepia"?"active":""}`} onClick={()=>setTheme("sepia")}></button>
-                          <button className={`theme-btn dark ${theme==="dark"?"active":""}`} onClick={()=>setTheme("dark")}></button>
+                      {availableSources.length > 0 && (
+                           <div className="reader-source-switch">
+                               <select 
+                                   value={activeBook.origin} 
+                                   onChange={(e) => {
+                                       const target = availableSources.find(s => s.origin === e.target.value)
+                                       if(target) handleSwitchSource(target)
+                                   }}
+                               >
+                                   {availableSources.map(s => (
+                                       <option key={s.origin} value={s.origin}>{s.originName}</option>
+                                   ))}
+                               </select>
+                           </div>
+                      )}
+                      <div className="setting-group theme-toggles">
+                         <button className={`theme-btn light ${theme==="light"?"active":""}`} onClick={()=>setTheme("light")}></button>
+                         <button className={`theme-btn sepia ${theme==="sepia"?"active":""}`} onClick={()=>setTheme("sepia")}></button>
+                         <button className={`theme-btn dark ${theme==="dark"?"active":""}`} onClick={()=>setTheme("dark")}></button>
                       </div>
                       <div className="setting-group font-setup">
                          <button className="btn small" onClick={() => setFontSize(s => s-2)}>A-</button>

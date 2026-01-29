@@ -1336,8 +1336,17 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
             bookshelf.add(JsonObject.mapFrom(book))
         }
         // 保存书源信息
-        val sourceList = listOf(book.toSearchBook())
-        saveBookSources(book, sourceList, userNameSpace)
+        val sourcesJson = context.bodyAsJson.getJsonArray("sources")
+        if (sourcesJson != null && sourcesJson.size() > 0) {
+            val sources = arrayListOf<SearchBook>()
+            for (i in 0 until sourcesJson.size()) {
+                sources.add(sourcesJson.getJsonObject(i).mapTo(SearchBook::class.java))
+            }
+            saveBookSources(book, sources, userNameSpace, true)
+        } else {
+            val sourceList = listOf(book.toSearchBook())
+            saveBookSources(book, sourceList, userNameSpace)
+        }
 
         // logger.info("bookshelf: {}", bookshelf)
         saveUserStorage(userNameSpace, "bookshelf", bookshelf)
