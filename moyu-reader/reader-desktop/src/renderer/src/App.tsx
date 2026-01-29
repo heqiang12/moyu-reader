@@ -6,10 +6,15 @@ import {
   getBookContent,
   saveBookProgress,
   searchBook,
+  searchBookSSE,
+  getAvailableBookSource,
+  changeBookSource,
   saveBookSources,
   getBookSources,
   saveBookSource,
   deleteBookSource,
+  deleteBookSources,
+  deleteAllBookSources,
   deleteBook,
   saveBook,
   Book,
@@ -70,6 +75,7 @@ const App = () => {
   const [bookSourceStatus, setBookSourceStatus] = useState<"idle" | "success" | "error">("idle")
   const [bookSourceMessage, setBookSourceMessage] = useState("")
   const [bookSources, setBookSources] = useState<BookSource[]>([])
+  const [selectedSources, setSelectedSources] = useState<string[]>([])
   const [bookSourceLoading, setBookSourceLoading] = useState(false)
   const [bookSourceError, setBookSourceError] = useState("")
   const [deletingSourceUrl, setDeletingSourceUrl] = useState("")
@@ -438,21 +444,80 @@ const App = () => {
     }
   }, [isStealthMode, showStealthSettings])
 
+  useEffect(() => {
+     if (viewMode === "reading" && activeBook) {
+         getAvailableBookSource(activeBook.bookUrl)
+             .then(list => setAvailableSources(list))
+             .catch(() => {})
+     }
+  }, [viewMode, activeBook?.bookUrl])
+
+  // Ref to hold the close function
+  const searchCloseRef = useRef<(() => void) | null>(null)
+
   const handleSearch = () => {
     if (!searchKey.trim()) return
+    
+    if (searchCloseRef.current) {
+        searchCloseRef.current()
+        searchCloseRef.current = null
+    }
+
     setSearchLoading(true)
     setSearchError("")
-    setViewMode("discovery") // 自动切到发现页
-    
-    searchBook(searchKey.trim(), 1)
-      .then((list) => {
-        setSearchResults(list)
-      })
-      .catch((e) => {
-        setSearchError(e.message)
-        if (e.message.includes("未配置书源")) setViewMode("source")
-      })
-      .finally(() => setSearchLoading(false))
+    setSearchResults([]) 
+    setViewMode("discovery")
+
+    // Map to store grouped results: key -> { primary: book, sources: [book] }
+    const resultMap = new Map<string, SearchBook & { sources?: SearchBook[] }>()
+
+    searchCloseRef.current = searchBookSSE(
+        searchKey.trim(),
+        (data) => {
+            setSearchResults(prev => {
+                // We need to re-construct the list from the map to ensure order and updates
+                // But efficient setState is tricky with maps.
+                // We'll simplisticly merge into the map then convert to array.
+                // Since this is inside setState updater, we shouldn't mutate external map? 
+                // Actually we can maintain the map outside? No, multiple batches.
+                // Better: maintain map in a Ref or just rebuild list.
+                // List rebuild for 100 items is fine.
+                
+                // Let's use the Functional Update to merge "new data" into "prev state"
+                
+                const nextMap = new Map<string, SearchBook & { sources?: SearchBook[] }>()
+                prev.forEach(b => nextMap.set(b.name + "_" + b.author, b))
+                
+                data.forEach(book => {
+                    const key = book.name + "_" + book.author
+                    if (nextMap.has(key)) {
+                         const existing = nextMap.get(key)!
+                         if (!existing.sources) existing.sources = [existing]
+                         // Avoid duplicates in sources
+                         if (!existing.sources.some(s => s.origin === book.origin)) {
+                             existing.sources.push(book)
+                         }
+                         // Optional: Pick the "better" source as primary? 
+                         // For now, keep the first one found as primary.
+                    } else {
+                         nextMap.set(key, { ...book, sources: [book] })
+                    }
+                })
+                
+                return Array.from(nextMap.values())
+            })
+        },
+        () => {
+            setSearchLoading(false)
+            searchCloseRef.current = null
+        },
+        (msg) => {
+             setSearchError(msg)
+             if (msg.includes("未配置书源")) setViewMode("source")
+             setSearchLoading(false)
+             searchCloseRef.current = null
+        }
+    )
   }
 
   const handleSaveBook = (book: SearchBook) => {
@@ -464,6 +529,48 @@ const App = () => {
       })
       .catch(e => showAlert("加入失败", e.message))
       .finally(() => setSavingBookUrl(""))
+  }
+
+
+
+  const [availableSources, setAvailableSources] = useState<SearchBook[]>([])
+  
+  const handleSwitchSource = async (targetSource: SearchBook) => {
+      if (!activeBook) return
+      if (activeBook.bookUrl === targetSource.bookUrl) return
+
+      try {
+          // If it's in bookshelf (has origin), we use changeBookSource API which updates the DB
+          // If it's just a search result preview, we just switch the activeBook view?
+          // The requirements say "Switch source in Detail and Reading".
+          // For Reading, it implies the book is likely in bookshelf? Or we can read directly from search.
+          // If we are reading a SearchBook, we can just switch to another SearchBook.
+          
+          const isSaved = books.some(b => b.bookUrl === activeBook.bookUrl || b.name === activeBook.name) // Approximate check
+          
+          if (isSaved) {
+              const updatedBook = await changeBookSource(activeBook.bookUrl, targetSource.bookUrl, targetSource.origin)
+              // Update local state
+              setActiveBook(updatedBook)
+              setBooks(prev => prev.map(b => b.bookUrl === activeBook.bookUrl ? updatedBook : b))
+              showToast("换源成功")
+              
+              // Refresh chapters
+              setDetailLoading(true)
+              getChapterList(updatedBook.bookUrl).then(setDetailChapters).finally(() => setDetailLoading(false))
+              
+              // If reading, content needs refresh? 
+              // If we are in detail view, we just refreshed chapters.
+              // If we are in reading view...
+          } else {
+              // Just preview switching
+              setActiveBook(targetSource)
+              setDetailLoading(true)
+              getChapterList(targetSource.bookUrl).then(setDetailChapters).finally(() => setDetailLoading(false))
+          }
+      } catch (e: any) {
+          showAlert("换源失败", e.message)
+      }
   }
 
   const processSources = (raw: string) => {
@@ -780,7 +887,9 @@ const App = () => {
                   <div key={book.bookUrl} className="book-item" onClick={() => handleOpenDetail(book)}>
                     <div className="book-cover">
                        {book.coverUrl ? <img src={book.coverUrl} /> : <div className="cover-placeholder">{book.name[0]}</div>}
-                       <div className="book-origin-badge">{book.originName || "未知源"}</div>
+                       <div className="book-origin-badge">
+                           {(book as any).sources?.length > 1 ? `${(book as any).sources.length}个源` : book.originName || "未知源"}
+                       </div>
                     </div>
                     <div className="book-info">
                       <div className="book-name">{book.name}</div>
@@ -818,7 +927,25 @@ const App = () => {
                 <div className="detail-info">
                    <h2>{activeBook.name}</h2>
                    <p className="author">{activeBook.author}</p>
-                   <p className="origin">来源: {(activeBook as SearchBook).originName || "本地"}</p>
+                   <div className="origin-selector" style={{display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16}}>
+                        <span>当前书源:</span>
+                        {availableSources.length > 1 ? (
+                            <select 
+                                value={activeBook.origin} 
+                                onChange={(e) => {
+                                    const target = availableSources.find(s => s.origin === e.target.value)
+                                    if(target) handleSwitchSource(target)
+                                }}
+                                style={{padding: '4px 8px', borderRadius: 4, border: '1px solid var(--border-color)', background: 'var(--panel-background)', color: 'var(--text-color)'}}
+                            >
+                                {availableSources.map(s => (
+                                    <option key={s.origin} value={s.origin}>{s.originName}</option>
+                                ))}
+                            </select>
+                        ) : (
+                            <span>{(activeBook as SearchBook).originName || "本地"}</span>
+                        )}
+                   </div>
                    <div className="actions">
                       <button className="btn" onClick={() => handleSaveBook(activeBook as SearchBook)}>加入书架</button>
                       <button className="btn secondary" onClick={() => handleStartReading(activeBook, 0)}>开始阅读</button>
@@ -865,12 +992,71 @@ const App = () => {
                     {bookSourceMessage && <div className={`chip ${bookSourceStatus === "error" ? "danger" : ""}`}>{bookSourceMessage}</div>}
                 </div>
              </div>
+              <div className="search-results-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                 <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="btn small secondary" onClick={() => {
+                        if (selectedSources.length === bookSources.length) {
+                            setSelectedSources([])
+                        } else {
+                            setSelectedSources(bookSources.map(s => s.bookSourceUrl))
+                        }
+                    }}>
+                        {selectedSources.length === bookSources.length && bookSources.length > 0 ? "取消全选" : "全选"}
+                    </button>
+                    {selectedSources.length > 0 && (
+                        <button className="btn small danger" onClick={() => {
+                             confirmAction("批量删除", `确定要删除选中的 ${selectedSources.length} 个书源吗？`, () => {
+                                 const targets = bookSources.filter(s => selectedSources.includes(s.bookSourceUrl))
+                                 setBookSourceLoading(true)
+                                 deleteBookSources(targets)
+                                    .then(() => {
+                                        showToast(`成功删除 ${targets.length} 个书源`)
+                                        setBookSources(prev => prev.filter(s => !selectedSources.includes(s.bookSourceUrl)))
+                                        setSelectedSources([])
+                                    })
+                                    .catch(e => showAlert("删除失败", e.message))
+                                    .finally(() => setBookSourceLoading(false))
+                             })
+                        }}>
+                           删除选中 ({selectedSources.length})
+                        </button>
+                    )}
+                 </div>
+                 <button className="btn small danger" onClick={() => {
+                     confirmAction("清空书源", "确定要清空所有书源吗？此操作无法撤销！", () => {
+                         setBookSourceLoading(true)
+                         deleteAllBookSources()
+                             .then(() => {
+                                 showToast("书源已清空")
+                                 setBookSources([])
+                                 setSelectedSources([])
+                             })
+                             .catch((e) => showAlert("清空失败", e.message))
+                             .finally(() => setBookSourceLoading(false))
+                     })
+                 }}>
+                    清空所有书源
+                 </button>
+              </div>
              <div className="search-results">
                 {bookSources.map(s => (
-                   <div key={s.bookSourceUrl} className="result-card">
-                      <span>{s.bookSourceName}</span>
+                   <div key={s.bookSourceUrl} className={`result-card ${s.enabled === false ? "disabled" : ""}`} style={{ opacity: s.enabled === false ? 0.6 : 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <input 
+                              type="checkbox" 
+                              checked={selectedSources.includes(s.bookSourceUrl)} 
+                              onChange={(e) => {
+                                  if (e.target.checked) {
+                                      setSelectedSources(prev => [...prev, s.bookSourceUrl])
+                                  } else {
+                                      setSelectedSources(prev => prev.filter(url => url !== s.bookSourceUrl))
+                                  }
+                              }}
+                          />
+                          <span>{s.bookSourceName}</span>
+                      </div>
                       <div className="result-actions">
-                         <button className="btn small" onClick={() => handleToggleSource(s)}>{s.enabled === false ? "启用" : "禁用"}</button>
+                         <button className={`btn small ${s.enabled === false ? "primary" : "secondary"}`} onClick={() => handleToggleSource(s)}>{s.enabled === false ? "启用" : "禁用"}</button>
                          <button className="btn small danger" onClick={() => handleDeleteSource(s)}>删除</button>
                       </div>
                    </div>
@@ -905,7 +1091,23 @@ const App = () => {
                       <button className="btn small" onClick={handleOpenStealth}>隐蔽</button>
                       <button className="btn small" onClick={handleMinimizeToTray}>托盘</button>
                       <button className="btn small" onClick={() => setShowToc(!showToc)}>目录</button>
-                      <div className="setting-group theme-toggles">
+                       {availableSources.length > 1 && (
+                            <div className="reader-source-switch" style={{display: 'inline-block'}}>
+                                <select 
+                                    value={activeBook.origin} 
+                                    onChange={(e) => {
+                                        const target = availableSources.find(s => s.origin === e.target.value)
+                                        if(target) handleSwitchSource(target)
+                                    }}
+                                    style={{padding: '4px', borderRadius: 4, height: 28 }}
+                                >
+                                    {availableSources.map(s => (
+                                        <option key={s.origin} value={s.origin}>{s.originName}</option>
+                                    ))}
+                                </select>
+                            </div>
+                       )}
+                       <div className="setting-group theme-toggles">
                           <button className={`theme-btn light ${theme==="light"?"active":""}`} onClick={()=>setTheme("light")}></button>
                           <button className={`theme-btn sepia ${theme==="sepia"?"active":""}`} onClick={()=>setTheme("sepia")}></button>
                           <button className={`theme-btn dark ${theme==="dark"?"active":""}`} onClick={()=>setTheme("dark")}></button>

@@ -753,7 +753,8 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
                 // 超过最大轮次，终止执行
                 false
             } else {
-                resultList.size < searchSize
+                // resultList.size < searchSize
+                true
             }
         }
         return returnData.setData(mapOf("lastIndex" to lastIndex, "list" to resultList))
@@ -834,11 +835,11 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
                 bookList?.forEach { book ->
                     // 按照 书名 + 作者名 过滤
                     val bookKey = book.name + '_' + book.author
-                    if (!resultMap.containsKey(bookKey)) {
+                    // if (!resultMap.containsKey(bookKey)) {
                         resultList.add(book)
                         loopResult.add(book)
                         resultMap.put(bookKey, 1)
-                    }
+                    // }
                 }
             }
             // 返回本轮数据
@@ -847,9 +848,11 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
 
             if (isEnd || loopCount >= concurrentLoopCount) {
                 // 超过最大轮次，终止执行
+                saveBookSources(book, resultList, userNameSpace)
                 false
             } else {
-                resultList.size < searchSize
+                // resultList.size < searchSize
+                true
             }
         }
         response.write("event: end\n")
@@ -1864,15 +1867,19 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
         var userBookSourceList = arrayListOf<String>()
         if (bookSourceList != null) {
             for (i in 0 until bookSourceList.size()) {
+                var jsonObject = bookSourceList.getJsonObject(i)
+                if (!jsonObject.getBoolean("enabled", true)) {
+                    continue
+                }
                 var isAdd = true
                 if (!bookSourceGroup.isEmpty()) {
-                    val bookSource = bookSourceList.getJsonObject(i).mapTo(BookSource::class.java)
+                    val bookSource = jsonObject.mapTo(BookSource::class.java)
                     if (!bookSource.bookSourceGroup.equals(bookSourceGroup)) {
                         isAdd = false
                     }
                 }
                 if (isAdd) {
-                    userBookSourceList.add(bookSourceList.getJsonObject(i).toString())
+                    userBookSourceList.add(jsonObject.toString())
                 }
             }
         }

@@ -154,9 +154,87 @@ export const deleteBookSource = async (bookSourceUrl: string): Promise<void> => 
   })
 }
 
+export const deleteBookSources = async (sources: BookSource[]): Promise<void> => {
+  await request<void>("/reader3/deleteBookSources", {
+    method: "POST",
+    body: JSON.stringify(sources)
+  })
+}
+
+export const deleteAllBookSources = async (): Promise<void> => {
+  await request<void>("/reader3/deleteAllBookSources", {
+    method: "POST",
+    body: JSON.stringify({})
+  })
+}
+
 export const saveBook = async (book: SearchBook): Promise<Book> => {
   return request<Book>("/reader3/saveBook", {
     method: "POST",
     body: JSON.stringify(book)
+  })
+}
+
+export const searchBookSSE = (
+  key: string,
+  onData: (data: SearchBook[]) => void,
+  onEnd: () => void,
+  onError: (msg: string) => void
+): () => void => {
+  const params = new URLSearchParams({ key, searchSize: "100", concurrentCount: "20" })
+  const url = `${BASE}/reader3/searchBookMultiSSE?${params.toString()}`
+  
+  const es = new EventSource(url)
+
+  es.onmessage = (event) => {
+    try {
+      const parsed = JSON.parse(event.data)
+      if (parsed.data && Array.isArray(parsed.data)) {
+        onData(parsed.data)
+      }
+    } catch (e) {
+      console.error("Parse error", e)
+    }
+  }
+
+  es.addEventListener("end", () => {
+    es.close()
+    onEnd()
+  })
+
+  es.addEventListener("error", (event) => {
+    // EventSource error usually doesn't have details in the event object for security reasons
+    // But our backend might send a specific error event type
+    try {
+        const parsed = JSON.parse((event as MessageEvent).data)
+        if (parsed.errorMsg) {
+            onError(parsed.errorMsg)
+        } else {
+             onError("连接中断")
+        }
+    } catch {
+        // Only treat as error if readyState is CLOSED. CONNECTING might be just retry.
+        if (es.readyState === EventSource.CLOSED) {
+             onError("连接失败")
+        }
+    }
+    es.close()
+  })
+
+
+  return () => es.close()
+}
+
+export const getAvailableBookSource = async (bookUrl: string): Promise<SearchBook[]> => {
+  return request<SearchBook[]>("/reader3/getAvailableBookSource", {
+    method: "POST",
+    body: JSON.stringify({ url: bookUrl })
+  })
+}
+
+export const changeBookSource = async (bookUrl: string, newBookUrl: string, bookSourceUrl: string): Promise<Book> => {
+  return request<Book>("/reader3/setBookSource", {
+     method: "POST",
+     body: JSON.stringify({ bookUrl, newUrl: newBookUrl, bookSourceUrl })
   })
 }
