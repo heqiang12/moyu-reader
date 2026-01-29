@@ -42,6 +42,22 @@ const App = () => {
   const contentCacheRef = useRef<Map<string, string>>(new Map())
   const lastProgressKeyRef = useRef<string>("")
   const maxCacheSize = 40
+  const [stealthLines, setStealthLines] = useState<string[]>([])
+  const [stealthLineIndex, setStealthLineIndex] = useState(0)
+  const [stealthVisible, setStealthVisible] = useState(false)
+  const [showStealthSettings, setShowStealthSettings] = useState(false)
+  const pendingStealthIndexRef = useRef<"last" | "first" | null>(null)
+  const stealthLinesRef = useRef<string[]>([])
+  const stealthLineIndexRef = useRef(0)
+  const stealthBoundsTimerRef = useRef<number | null>(null)
+  const [stealthSettings, setStealthSettings] = useState({
+    width: 480,
+    height: 80,
+    fontSize: 20,
+    lineChars: 26,
+    opacity: 0.45,
+    background: "#0f172a"
+  })
   
   const [searchKey, setSearchKey] = useState("")
   const [searchResults, setSearchResults] = useState<SearchBook[]>([])
@@ -78,6 +94,44 @@ const App = () => {
       setTimeout(() => setToast({ show: false, message: "" }), 3000)
   }
 
+  const isStealthMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("mode") === "stealth"
+
+  const hexToRgba = (hex: string, alpha: number) => {
+    const normalized = hex.replace("#", "")
+    const r = parseInt(normalized.substring(0, 2), 16)
+    const g = parseInt(normalized.substring(2, 4), 16)
+    const b = parseInt(normalized.substring(4, 6), 16)
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return `rgba(15, 23, 42, ${alpha})`
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`
+  }
+
+  const splitStealthLines = (text: string, maxChars: number) => {
+    const lines: string[] = []
+    let buffer = ""
+    let lastBreak = -1
+    const isPunct = (char: string) => "，,。！？!?；;：:、".includes(char)
+    for (const char of text) {
+      buffer += char
+      if (isPunct(char)) lastBreak = buffer.length
+      const softBreak = isPunct(char) && buffer.length >= Math.max(6, Math.floor(maxChars * 0.5))
+      if (buffer.length >= maxChars || softBreak) {
+        if (lastBreak > 0 && buffer.length >= maxChars) {
+          const head = buffer.slice(0, lastBreak).trim()
+          if (head) lines.push(head)
+          buffer = buffer.slice(lastBreak).trimStart()
+        } else {
+          const line = buffer.trim()
+          if (line) lines.push(line)
+          buffer = ""
+        }
+        lastBreak = -1
+      }
+    }
+    const tail = buffer.trim()
+    if (tail) lines.push(tail)
+    return lines.filter(Boolean)
+  }
+
   const showAlert = (title: string, msg: string) => {
       setModalConfig({
           open: true,
@@ -107,9 +161,56 @@ const App = () => {
     loadBookshelf()
   }, [])
 
+  useEffect(() => {
+    if (!isStealthMode) return
+    setViewMode("reading")
+  }, [isStealthMode])
+
   const loadBookshelf = () => {
     getBookshelf().then(setBooks).catch(console.error)
   }
+
+  useEffect(() => {
+    if (!isStealthMode) return
+    if (activeBook || books.length === 0) return
+    try {
+      const raw = localStorage.getItem("moyu:stealthSettings")
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        setStealthSettings((prev) => ({
+          ...prev,
+          ...parsed
+        }))
+      }
+    } catch {}
+    let saved: { bookUrl: string; chapterIndex: number } | null = null
+    try {
+      saved = JSON.parse(localStorage.getItem("moyu:lastReading") || "null")
+    } catch {
+      saved = null
+    }
+    const target = books.find(b => b.bookUrl === saved?.bookUrl) || books[0]
+    if (!target) return
+    const targetIndex = saved?.chapterIndex ?? Math.max(target.durChapterIndex || 0, 0)
+    setActiveBook(target)
+    setActiveChapterIndex(targetIndex)
+    getChapterList(target.bookUrl, target.origin).then(setChapters).catch(() => {})
+  }, [isStealthMode, books, activeBook])
+
+  useEffect(() => {
+    if (!isStealthMode) return
+    try {
+      localStorage.setItem("moyu:stealthSettings", JSON.stringify(stealthSettings))
+    } catch {}
+    const stealthApi = (window as any).stealth
+    if (!stealthApi?.setBounds) return
+    if (stealthBoundsTimerRef.current !== null) {
+      window.clearTimeout(stealthBoundsTimerRef.current)
+    }
+    stealthBoundsTimerRef.current = window.setTimeout(() => {
+      stealthApi.setBounds({ width: stealthSettings.width, height: stealthSettings.height })
+    }, 120)
+  }, [isStealthMode, stealthSettings])
 
   const loadBookSources = () => {
     setBookSourceLoading(true)
@@ -191,6 +292,9 @@ const App = () => {
           durChapterTitle: chapter.title
         } : b))
       }
+      try {
+        localStorage.setItem("moyu:lastReading", JSON.stringify({ bookUrl: activeBook.bookUrl, chapterIndex: chapter.index }))
+      } catch {}
       saveBookProgress({ bookUrl: activeBook.bookUrl, index: chapter.index }).catch(() => {})
     }
     const touchCache = (key: string, value: string) => {
@@ -255,6 +359,84 @@ const App = () => {
       })
       .finally(() => setContentLoading(false))
   }, [viewMode, activeBook, activeChapterIndex, chapters, detailChapters, books])
+
+  useEffect(() => {
+    if (!isStealthMode) return
+    const normalized = content.replace(/\r/g, "").replace(/\n+/g, "")
+    const lines = splitStealthLines(normalized, stealthSettings.lineChars)
+    setStealthLines(lines)
+    stealthLinesRef.current = lines
+    const pending = pendingStealthIndexRef.current
+    if (pending === "last") {
+      const nextIndex = Math.max(lines.length - 1, 0)
+      setStealthLineIndex(nextIndex)
+      stealthLineIndexRef.current = nextIndex
+    } else {
+      setStealthLineIndex(0)
+      stealthLineIndexRef.current = 0
+    }
+    pendingStealthIndexRef.current = null
+  }, [content, isStealthMode])
+
+  const handleStealthNext = () => {
+    if (stealthLineIndexRef.current < stealthLinesRef.current.length - 1) {
+      setStealthLineIndex(i => {
+        const next = i + 1
+        stealthLineIndexRef.current = next
+        return next
+      })
+      return
+    }
+    setActiveChapterIndex(i => (i ?? 0) + 1)
+    pendingStealthIndexRef.current = "first"
+  }
+
+  const handleStealthPrev = () => {
+    if (stealthLineIndexRef.current > 0) {
+      setStealthLineIndex(i => {
+        const next = i - 1
+        stealthLineIndexRef.current = next
+        return next
+      })
+      return
+    }
+    if ((activeChapterIndex ?? 0) > 0) {
+      setActiveChapterIndex(i => Math.max((i ?? 0) - 1, 0))
+      pendingStealthIndexRef.current = "last"
+    }
+  }
+
+  useEffect(() => {
+    if (!isStealthMode) return
+    const stealthApi = (window as any).stealth
+    if (!stealthApi) return
+    stealthApi.onVisible((visible: boolean) => {
+      setStealthVisible(visible)
+      stealthApi.setPassthrough(!visible)
+    })
+    stealthApi.onNav((direction: "next" | "prev") => {
+      if (direction === "next") {
+        handleStealthNext()
+      } else {
+        handleStealthPrev()
+      }
+    })
+    if (stealthApi.state) {
+      stealthApi.state().then((visible: boolean) => {
+        setStealthVisible(visible)
+        stealthApi.setPassthrough(!visible)
+      })
+    }
+  }, [isStealthMode])
+
+  useEffect(() => {
+    if (!isStealthMode) return
+    const stealthApi = (window as any).stealth
+    if (!stealthApi?.setPassthrough) return
+    if (showStealthSettings) {
+      stealthApi.setPassthrough(false)
+    }
+  }, [isStealthMode, showStealthSettings])
 
   const handleSearch = () => {
     if (!searchKey.trim()) return
@@ -408,11 +590,94 @@ const App = () => {
     })
   }
 
+  const handleMinimizeToTray = () => {
+    const appApi = (window as any).app
+    if (appApi?.minimizeToTray) {
+      appApi.minimizeToTray()
+      return
+    }
+    showAlert("无法最小化到托盘", "当前环境不支持托盘")
+  }
+
+  const handleOpenStealth = async () => {
+    const stealthApi = (window as any).stealth
+    if (stealthApi?.show) {
+      await stealthApi.show()
+      const appApi = (window as any).app
+      appApi?.minimizeToTray?.()
+      return
+    }
+    showAlert("无法打开隐蔽窗口", "当前环境不支持隐蔽窗口")
+  }
+
   const isReading = viewMode === "reading"
   const normalizedContent = content.replace(/\r/g, "").replace(/\n+/g, "")
   const contentParagraphs = (normalizedContent.match(/[^。！？!?]+[。！？!?]+|[^。！？!?]+$/g) || [])
     .map((paragraph) => paragraph.trim())
     .filter(Boolean)
+
+  if (isStealthMode) {
+    const stealthText = contentLoading ? "加载中..." : contentError ? contentError : (stealthLines[stealthLineIndex] || "")
+    const stealthBackground = hexToRgba(stealthSettings.background, stealthSettings.opacity)
+    return (
+      <div
+        className={`stealth-root ${stealthVisible ? "visible" : ""}`}
+        style={{ background: stealthBackground }}
+        onMouseEnter={() => (window as any).stealth?.setPassthrough(false)}
+        onMouseLeave={() => {
+          if (showStealthSettings) return
+          ;(window as any).stealth?.setPassthrough(true)
+          ;(window as any).stealth?.hide?.()
+        }}
+      >
+        <div className="stealth-drag-bar" />
+        <div className="stealth-toolbar">
+          <button className="stealth-btn" onClick={() => setShowStealthSettings((v) => !v)}>设置</button>
+        </div>
+        <div className="stealth-line" style={{ fontSize: `${stealthSettings.fontSize}px` }} onClick={handleStealthNext} onWheel={(e) => { e.deltaY > 0 ? handleStealthNext() : handleStealthPrev() }}>
+          {stealthText}
+        </div>
+        <div className="stealth-progress">
+          <span>{activeBook?.name}</span>
+          <span>{(chapters.find(c => c.index === activeChapterIndex))?.title || ""}</span>
+        </div>
+        {showStealthSettings && (
+          <div className="stealth-settings">
+            <div className="stealth-settings-header">
+              <span>隐蔽设置</span>
+              <button className="stealth-btn" onClick={() => setShowStealthSettings(false)}>关闭</button>
+            </div>
+            <div className="stealth-settings-body">
+              <div className="stealth-settings-row">
+                <label>字体大小</label>
+                <input type="range" min={12} max={36} value={stealthSettings.fontSize} onChange={(e) => setStealthSettings(prev => ({ ...prev, fontSize: Number(e.target.value) }))} />
+                <input type="number" min={12} max={36} value={stealthSettings.fontSize} onChange={(e) => setStealthSettings(prev => ({ ...prev, fontSize: Number(e.target.value) }))} />
+              </div>
+              <div className="stealth-settings-row">
+                <label>单行字数</label>
+                <input type="range" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
+                <input type="number" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
+              </div>
+              <div className="stealth-settings-row">
+                <label>背景透明</label>
+                <input type="range" min={0.1} max={0.9} step={0.05} value={stealthSettings.opacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, opacity: Number(e.target.value) }))} />
+                <input type="number" min={0.1} max={0.9} step={0.05} value={stealthSettings.opacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, opacity: Number(e.target.value) }))} />
+              </div>
+              <div className="stealth-settings-row">
+                <label>背景颜色</label>
+                <input type="color" value={stealthSettings.background} onChange={(e) => setStealthSettings(prev => ({ ...prev, background: e.target.value }))} />
+              </div>
+              <div className="stealth-settings-row">
+                <label>窗口尺寸</label>
+                <input type="number" min={280} max={900} value={stealthSettings.width} onChange={(e) => setStealthSettings(prev => ({ ...prev, width: Number(e.target.value) }))} />
+                <input type="number" min={50} max={200} value={stealthSettings.height} onChange={(e) => setStealthSettings(prev => ({ ...prev, height: Number(e.target.value) }))} />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="app" data-theme={theme}>
@@ -438,6 +703,8 @@ const App = () => {
             <button className={viewMode === "source" ? "active" : ""} onClick={() => setViewMode("source")}>
               书源
             </button>
+            <button onClick={handleOpenStealth}>隐蔽</button>
+            <button onClick={handleMinimizeToTray}>托盘</button>
             <button className={viewMode === "settings" ? "active" : ""} onClick={() => setViewMode("settings")}>
               设置
             </button>
@@ -635,6 +902,8 @@ const App = () => {
                       <span>{(chapters.find(c => c.index === activeChapterIndex))?.title}</span>
                    </div>
                    <div className="reader-settings">
+                      <button className="btn small" onClick={handleOpenStealth}>隐蔽</button>
+                      <button className="btn small" onClick={handleMinimizeToTray}>托盘</button>
                       <button className="btn small" onClick={() => setShowToc(!showToc)}>目录</button>
                       <div className="setting-group theme-toggles">
                           <button className={`theme-btn light ${theme==="light"?"active":""}`} onClick={()=>setTheme("light")}></button>

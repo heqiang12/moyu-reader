@@ -4,3 +4,22 @@ contextBridge.exposeInMainWorld("backend", {
   health: () => ipcRenderer.invoke("backend:health"),
   fetchUrl: (url: string) => ipcRenderer.invoke("fetch:url", url)
 })
+
+contextBridge.exposeInMainWorld("stealth", {
+  setPassthrough: (enable: boolean) => ipcRenderer.invoke("stealth:setPassthrough", enable),
+  show: () => ipcRenderer.invoke("stealth:show"),
+  hide: () => ipcRenderer.invoke("stealth:hide"),
+  state: () => ipcRenderer.invoke("stealth:state"),
+  setBounds: (bounds: { width?: number; height?: number }) => ipcRenderer.invoke("stealth:setBounds", bounds),
+  onVisible: (handler: (visible: boolean) => void) => {
+    ipcRenderer.on("stealth:visible", (_, visible: boolean) => handler(visible))
+  },
+  onNav: (handler: (direction: "next" | "prev") => void) => {
+    ipcRenderer.on("stealth:nav", (_, direction: "next" | "prev") => handler(direction))
+  }
+})
+
+contextBridge.exposeInMainWorld("app", {
+  minimizeToTray: () => ipcRenderer.invoke("app:minimizeToTray"),
+  showMain: () => ipcRenderer.invoke("app:showMain")
+})
