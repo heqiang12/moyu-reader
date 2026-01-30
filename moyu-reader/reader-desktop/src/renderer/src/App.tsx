@@ -24,6 +24,58 @@ import {
 } from "./api/client"
 import "./App.css"
 
+
+const mapKey = (e: React.KeyboardEvent) => {
+  e.preventDefault()
+  e.stopPropagation()
+  
+  const keys: string[] = []
+  if (e.ctrlKey) keys.push("Control")
+  if (e.metaKey) keys.push("Meta")
+  if (e.altKey) keys.push("Alt")
+  if (e.shiftKey) keys.push("Shift")
+  
+  let key = e.key
+  if (key === "Control" || key === "Alt" || key === "Shift" || key === "Meta") {
+     return keys.join("+")
+  }
+  
+  if (key === "ArrowUp") key = "Up"
+  else if (key === "ArrowDown") key = "Down"
+  else if (key === "ArrowLeft") key = "Left"
+  else if (key === "ArrowRight") key = "Right"
+  else if (key === " ") key = "Space"
+  else if (key.length === 1) key = key.toUpperCase()
+  
+  keys.push(key)
+  return keys.join("+")
+}
+
+const ShortcutInput = ({ value, onChange }: { value: string, onChange: (v: string) => void }) => {
+  const [focussed, setFocussed] = useState(false)
+  return (
+    <div className="shortcut-input-wrapper" style={{display: 'flex', gap: 8, alignItems: 'center', flex: 1}}>
+       <input 
+          type="text" 
+          readOnly 
+          value={focussed ? "请按键..." : (value || "未设置")} 
+          onFocus={() => setFocussed(true)}
+          onBlur={() => setFocussed(false)}
+          onKeyDown={(e) => {
+             const k = mapKey(e)
+             if (k && !k.endsWith("+") && k !== "Control" && k !== "Alt" && k !== "Shift") {
+                 onChange(k)
+                 e.currentTarget.blur()
+             }
+          }}
+          className="form-input"
+          style={{flex: 1, textAlign: 'center', cursor: 'pointer', background: focussed ? '#e2e8f0' : undefined, color: focussed ? '#334155' : undefined}}
+       />
+       {value && <button className="btn small secondary" onClick={() => onChange("")} title="清除" style={{padding: '0 8px'}}>×</button>}
+    </div>
+  )
+}
+
 const App = () => {
   const [backendReady, setBackendReady] = useState<boolean | null>(null)
   const [books, setBooks] = useState<Book[]>([]) // 书架书籍
@@ -72,6 +124,13 @@ const App = () => {
   const [closeAction, setGlobalCloseAction] = useState<'ask' | 'exit' | 'hide'>('ask')
   const [showCloseDialog, setShowCloseDialog] = useState(false)
   const [rememberClose, setRememberClose] = useState(false)
+  const [shortcuts, setShortcuts] = useState({
+    boss: "Control+Alt+M",
+    next: "Control+Alt+Right",
+    prev: "Control+Alt+Left",
+    opacityUp: "Control+Alt+Up",
+    opacityDown: "Control+Alt+Down"
+  })
 
   const handleConfirmClose = (action: 'exit' | 'hide') => {
     if ((window as any).app?.confirmClose) {
@@ -250,6 +309,9 @@ const App = () => {
     loadBookshelf()
 
     const appApi = (window as any).app
+    if (appApi?.getShortcuts) {
+      appApi.getShortcuts().then((s: any) => setShortcuts((prev: any) => ({ ...prev, ...s })))
+    }
     if (appApi?.getCloseAction) {
       appApi.getCloseAction().then(setGlobalCloseAction)
     }
@@ -494,7 +556,7 @@ const App = () => {
       stealthLineIndexRef.current = 0
     }
     pendingStealthIndexRef.current = null
-  }, [content, isStealthMode])
+  }, [content, isStealthMode, stealthSettings.lineChars])
 
   const handleStealthNext = () => {
     if (stealthLineIndexRef.current < stealthLinesRef.current.length - 1) {
@@ -1392,13 +1454,59 @@ const App = () => {
                 </div>
                 <div className="stealth-setting-row">
                   <label>窗口宽度</label>
-                  <input type="range" min={280} max={900} value={stealthSettings.width} onChange={(e) => setStealthSettings(prev => ({ ...prev, width: Number(e.target.value) }))} />
-                  <input type="number" min={280} max={900} value={stealthSettings.width} onChange={(e) => setStealthSettings(prev => ({ ...prev, width: Number(e.target.value) }))} />
+                  <input type="range" min={280} max={3000} value={stealthSettings.width} onChange={(e) => setStealthSettings(prev => ({ ...prev, width: Number(e.target.value) }))} />
+                  <input type="number" min={280} max={3000} value={stealthSettings.width} onChange={(e) => setStealthSettings(prev => ({ ...prev, width: Number(e.target.value) }))} />
                 </div>
                 <div className="stealth-setting-row">
                   <label>窗口高度</label>
                   <input type="range" min={50} max={200} value={stealthSettings.height} onChange={(e) => setStealthSettings(prev => ({ ...prev, height: Number(e.target.value) }))} />
                   <input type="number" min={50} max={200} value={stealthSettings.height} onChange={(e) => setStealthSettings(prev => ({ ...prev, height: Number(e.target.value) }))} />
+                </div>
+              </div>
+            </section>
+            
+            <section className="setting-section">
+              <h4>快捷键设置</h4>
+              <div className="setting-options stealth-setting-options">
+                <div className="stealth-setting-row">
+                  <label>老板键 (显示/隐藏)</label>
+                  <ShortcutInput value={shortcuts.boss} onChange={(v) => {
+                    const next = { ...shortcuts, boss: v }
+                    setShortcuts(next)
+                    ;(window as any).app?.setShortcuts(next)
+                  }} />
+                </div>
+                <div className="stealth-setting-row">
+                  <label>上一页/行</label>
+                  <ShortcutInput value={shortcuts.prev} onChange={(v) => {
+                    const next = { ...shortcuts, prev: v }
+                    setShortcuts(next)
+                    ;(window as any).app?.setShortcuts(next)
+                  }} />
+                </div>
+                <div className="stealth-setting-row">
+                  <label>下一页/行</label>
+                  <ShortcutInput value={shortcuts.next} onChange={(v) => {
+                    const next = { ...shortcuts, next: v }
+                    setShortcuts(next)
+                    ;(window as any).app?.setShortcuts(next)
+                  }} />
+                </div>
+                 <div className="stealth-setting-row">
+                  <label>增加透明度</label>
+                  <ShortcutInput value={shortcuts.opacityUp} onChange={(v) => {
+                    const next = { ...shortcuts, opacityUp: v }
+                    setShortcuts(next)
+                    ;(window as any).app?.setShortcuts(next)
+                  }} />
+                </div>
+                 <div className="stealth-setting-row">
+                  <label>减少透明度</label>
+                  <ShortcutInput value={shortcuts.opacityDown} onChange={(v) => {
+                    const next = { ...shortcuts, opacityDown: v }
+                    setShortcuts(next)
+                    ;(window as any).app?.setShortcuts(next)
+                  }} />
                 </div>
               </div>
             </section>

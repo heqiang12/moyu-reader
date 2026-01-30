@@ -28,5 +28,7 @@ contextBridge.exposeInMainWorld("app", {
   confirmClose: (action: 'exit' | 'hide', remember: boolean) => ipcRenderer.invoke("app:confirmClose", action, remember),
   onRequestClose: (handler: () => void) => {
     ipcRenderer.on("app:request-close", () => handler())
-  }
+  },
+  getShortcuts: () => ipcRenderer.invoke("app:getShortcuts"),
+  setShortcuts: (shortcuts: any) => ipcRenderer.invoke("app:setShortcuts", shortcuts)
 })

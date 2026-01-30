@@ -7,6 +7,13 @@ let mainWindow: BrowserWindow | null = null
 let stealthWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let closeAction: 'ask' | 'exit' | 'hide' = 'ask'
+let shortcuts = {
+  boss: "Control+Alt+M",
+  next: "Control+Alt+Right",
+  prev: "Control+Alt+Left",
+  opacityUp: "Control+Alt+Up",
+  opacityDown: "Control+Alt+Down"
+}
 let isQuitting = false
 
 const log = (msg: string) => {
@@ -30,6 +37,9 @@ const loadSettings = () => {
       const data = JSON.parse(readFileSync(path, 'utf-8'))
       log(`Loaded settings: ${JSON.stringify(data)}`)
       if (data.closeAction) closeAction = data.closeAction
+      if (data.shortcuts) {
+        shortcuts = { ...shortcuts, ...data.shortcuts }
+      }
     } catch (e) {
       log(`Error loading settings: ${e}`)
     }
@@ -41,8 +51,9 @@ const loadSettings = () => {
 const saveSettings = () => {
   const path = getSettingsPath()
   try {
-    writeFileSync(path, JSON.stringify({ closeAction }), 'utf-8')
-    log(`Saved settings: closeAction=${closeAction}`)
+  try {
+    writeFileSync(path, JSON.stringify({ closeAction, shortcuts }), 'utf-8')
+    log(`Saved settings: closeAction=${closeAction}, shortcuts=${JSON.stringify(shortcuts)}`)
   } catch {}
 }
 
@@ -143,10 +154,50 @@ const createWindow = () => {
     }
   })
   stealthWindow.setIgnoreMouseEvents(true, { forward: true })
-  if (devServerUrl) {
-    stealthWindow.loadURL(`${devServerUrl}?mode=stealth`)
-  } else {
     stealthWindow.loadFile(join(__dirname, "../renderer/index.html"), { search: "mode=stealth" })
+  }
+}
+
+const registerShortcuts = () => {
+  globalShortcut.unregisterAll()
+  
+  // Boss Key
+  if (shortcuts.boss) {
+    globalShortcut.register(shortcuts.boss, () => {
+      if (!stealthWindow) return
+      const visible = stealthWindow.isVisible()
+      if (visible) stealthWindow.hide()
+      else stealthWindow.show()
+      stealthWindow.webContents.send("stealth:visible", !visible)
+    })
+  }
+
+  // Next
+  if (shortcuts.next) {
+    globalShortcut.register(shortcuts.next, () => {
+      stealthWindow?.webContents.send("stealth:nav", "next")
+    })
+  }
+
+  // Prev
+  if (shortcuts.prev) {
+    globalShortcut.register(shortcuts.prev, () => {
+      stealthWindow?.webContents.send("stealth:nav", "prev")
+    })
+  }
+
+  // Opacity Up (Optional)
+  if (shortcuts.opacityUp) {
+    globalShortcut.register(shortcuts.opacityUp, () => {
+      // Future implementation
+    })
+  }
+
+  // Opacity Down (Optional)
+  if (shortcuts.opacityDown) {
+    globalShortcut.register(shortcuts.opacityDown, () => {
+      // Future implementation
+    })
   }
 }
 
@@ -215,6 +266,17 @@ app.whenReady().then(async () => {
     }
     return true
   })
+
+  ipcMain.handle("app:getShortcuts", async () => {
+    return shortcuts
+  })
+
+  ipcMain.handle("app:setShortcuts", async (_, newShortcuts: any) => {
+    shortcuts = { ...shortcuts, ...newShortcuts }
+    saveSettings()
+    registerShortcuts()
+    return true
+  })
   
   ipcMain.handle("stealth:setPassthrough", async (_, enable: boolean) => {
     if (stealthWindow) {
@@ -254,27 +316,7 @@ app.whenReady().then(async () => {
     return true
   })
   
-  globalShortcut.register("Control+Alt+M", () => {
-    if (!stealthWindow) return
-    const visible = stealthWindow.isVisible()
-    if (visible) stealthWindow.hide()
-    else {
-      stealthWindow.show()
-    }
-    stealthWindow.webContents.send("stealth:visible", !visible)
-  })
-  globalShortcut.register("Control+Alt+Right", () => {
-    stealthWindow?.webContents.send("stealth:nav", "next")
-  })
-  globalShortcut.register("Control+Alt+Left", () => {
-    stealthWindow?.webContents.send("stealth:nav", "prev")
-  })
-  globalShortcut.register("Control+Alt+Up", () => {
-    stealthWindow?.webContents.send("stealth:nav", "next")
-  })
-  globalShortcut.register("Control+Alt+Down", () => {
-    stealthWindow?.webContents.send("stealth:nav", "prev")
-  })
+  registerShortcuts()
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
