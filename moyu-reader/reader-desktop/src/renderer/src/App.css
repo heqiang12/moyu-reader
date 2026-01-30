@@ -667,7 +667,6 @@ h3 {
   align-items: center;
   gap: 6px;
   color: #f8fafc;
-  background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   user-select: none;

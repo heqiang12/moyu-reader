@@ -62,7 +62,8 @@ const App = () => {
     height: 80,
     fontSize: 20,
     lineChars: 26,
-    background: "rgba(15, 23, 42, 0.45)",
+    background: "#0F172A",
+    backgroundOpacity: 0.45,
     textColor: "#f8fafc",
     textOpacity: 1
   })
@@ -159,10 +160,37 @@ const App = () => {
 
   const normalizeStealthSettings = (raw: any) => {
     const next = { ...(raw || {}) }
-    if (typeof next.background === "string" && typeof next.opacity === "number") {
-      next.background = normalizeColor(next.background, next.opacity, "rgba(15, 23, 42, 0.45)")
+    
+    // 迁移旧的背景设置
+    if (typeof next.background === "string") {
+      const bg = next.background.trim()
+      // 如果是 rgba 格式，尝试提取透明度
+      if (bg.startsWith("rgba")) {
+        const match = bg.match(/rgba?\(.+,\s*([\d.]+)\)/)
+        if (match) {
+          next.backgroundOpacity = parseFloat(match[1])
+          // 尝试提取 RGB 部分转为 Hex 或 RGB，简单起见重置为默认深色，因为从 rgba 字符串还原 rgb 比较繁琐且原来的值通常是默认值
+          // 为了更好的体验，如果原来的颜色是默认的 rgba(15, 23, 42, 0.45)，我们设为 #0F172A
+          if (bg.includes("15, 23, 42") || bg.includes("15,23,42")) {
+             next.background = "#0F172A"
+          } else {
+             // 无法解析出纯色，为了避免错误，重置为默认
+             next.background = "#0F172A"
+          }
+        } else {
+           // 可能是 rgb，默认为 1
+           next.backgroundOpacity = 1
+        }
+      } else if (!next.background.startsWith("#")) {
+         // 其他格式暂不支持，重置
+         next.background = "#0F172A"
+         next.backgroundOpacity = 0.45
+      }
     }
+    
+    if (next.backgroundOpacity === undefined) next.backgroundOpacity = 0.45
     if ("opacity" in next) delete next.opacity
+    
     return next
   }
 
@@ -283,6 +311,7 @@ const App = () => {
   useEffect(() => {
     if (!isStealthMode) return
     setViewMode("reading")
+    document.body.style.background = "transparent"
   }, [isStealthMode])
 
   const loadBookshelf = () => {
@@ -821,7 +850,7 @@ const App = () => {
 
   if (isStealthMode) {
     const stealthText = contentLoading ? "加载中..." : contentError ? contentError : (stealthLines[stealthLineIndex] || "")
-    const stealthBackground = normalizeColor(stealthSettings.background, undefined, "rgba(15, 23, 42, 0.45)")
+    const stealthBackground = normalizeColor(stealthSettings.background, stealthSettings.backgroundOpacity, "rgba(15, 23, 42, 0.45)")
     const stealthTextColor = normalizeColor(stealthSettings.textColor, stealthSettings.textOpacity, "rgba(248, 250, 252, 1)")
     return (
       <div
@@ -1339,13 +1368,22 @@ const App = () => {
                 </div>
                 <div className="stealth-setting-row">
                   <label>背景颜色</label>
-                  <input type="text" value={stealthSettings.background} onChange={(e) => setStealthSettings(prev => ({ ...prev, background: e.target.value }))} placeholder="rgba(15, 23, 42, 0.45) 或 #0F172A80" />
-                  <span className="stealth-setting-hint">{stealthSettings.background.toUpperCase()}</span>
+                  <div style={{display: 'flex', alignItems: 'center', gap: '8px', flex: 1}}>
+                      <input type="color" value={stealthSettings.background} onChange={(e) => setStealthSettings(prev => ({ ...prev, background: e.target.value }))} style={{width: '60px', padding: 0, height: '30px'}} />
+                      <span className="stealth-setting-hint" style={{flex: 1}}>{stealthSettings.background.toUpperCase()}</span>
+                  </div>
+                </div>
+                <div className="stealth-setting-row">
+                  <label>背景透明</label>
+                  <input type="range" min={0} max={1} step={0.05} value={stealthSettings.backgroundOpacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, backgroundOpacity: Number(e.target.value) }))} />
+                  <input type="number" min={0} max={1} step={0.05} value={stealthSettings.backgroundOpacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, backgroundOpacity: Number(e.target.value) }))} />
                 </div>
                 <div className="stealth-setting-row">
                   <label>文字颜色</label>
-                  <input type="color" value={stealthSettings.textColor} onChange={(e) => setStealthSettings(prev => ({ ...prev, textColor: e.target.value }))} />
-                  <span className="stealth-setting-hint">{stealthSettings.textColor.toUpperCase()}</span>
+                  <div style={{display: 'flex', alignItems: 'center', gap: '8px', flex: 1}}>
+                      <input type="color" value={stealthSettings.textColor} onChange={(e) => setStealthSettings(prev => ({ ...prev, textColor: e.target.value }))} style={{width: '60px', padding: 0, height: '30px'}} />
+                      <span className="stealth-setting-hint" style={{flex: 1}}>{stealthSettings.textColor.toUpperCase()}</span>
+                  </div>
                 </div>
                 <div className="stealth-setting-row">
                   <label>文字透明</label>
