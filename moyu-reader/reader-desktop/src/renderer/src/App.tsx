@@ -50,7 +50,7 @@ const App = () => {
   const [stealthLines, setStealthLines] = useState<string[]>([])
   const [stealthLineIndex, setStealthLineIndex] = useState(0)
   const [stealthVisible, setStealthVisible] = useState(false)
-  const [showStealthSettings, setShowStealthSettings] = useState(false)
+  const [stealthDragging, setStealthDragging] = useState(false)
   const pendingStealthIndexRef = useRef<"last" | "first" | null>(null)
   const stealthLinesRef = useRef<string[]>([])
   const stealthLineIndexRef = useRef(0)
@@ -62,8 +62,9 @@ const App = () => {
     height: 80,
     fontSize: 20,
     lineChars: 26,
-    opacity: 0.45,
-    background: "#0f172a"
+    background: "rgba(15, 23, 42, 0.45)",
+    textColor: "#f8fafc",
+    textOpacity: 1
   })
 
   // 关闭行为管理
@@ -116,13 +117,53 @@ const App = () => {
 
   const isStealthMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("mode") === "stealth"
 
-  const hexToRgba = (hex: string, alpha: number) => {
-    const normalized = hex.replace("#", "")
-    const r = parseInt(normalized.substring(0, 2), 16)
-    const g = parseInt(normalized.substring(2, 4), 16)
-    const b = parseInt(normalized.substring(4, 6), 16)
-    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return `rgba(15, 23, 42, ${alpha})`
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`
+  const clampAlpha = (value: number) => Math.max(0, Math.min(1, value))
+
+  const normalizeColor = (color: string, alpha?: number, fallback = "rgba(15, 23, 42, 0.45)") => {
+    const raw = (color || "").trim()
+    if (!raw) return fallback
+    const hex = raw.startsWith("#") ? raw.slice(1) : ""
+    if (hex) {
+      const expand = (s: string) => s.length === 1 ? `${s}${s}` : s
+      let r = ""
+      let g = ""
+      let b = ""
+      let a = "ff"
+      if (hex.length === 3 || hex.length === 4) {
+        r = expand(hex[0])
+        g = expand(hex[1])
+        b = expand(hex[2])
+        if (hex.length === 4) a = expand(hex[3])
+      } else if (hex.length === 6 || hex.length === 8) {
+        r = hex.slice(0, 2)
+        g = hex.slice(2, 4)
+        b = hex.slice(4, 6)
+        if (hex.length === 8) a = hex.slice(6, 8)
+      } else {
+        return fallback
+      }
+      const aValue = alpha !== undefined ? clampAlpha(alpha) : parseInt(a, 16) / 255
+      return `rgba(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)}, ${clampAlpha(aValue)})`
+    }
+    const rgbMatch = raw.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+)\s*)?\)$/i)
+    if (rgbMatch) {
+      const r = Number(rgbMatch[1])
+      const g = Number(rgbMatch[2])
+      const b = Number(rgbMatch[3])
+      const aValue = alpha !== undefined ? clampAlpha(alpha) : (rgbMatch[4] ? clampAlpha(Number(rgbMatch[4])) : 1)
+      return `rgba(${r}, ${g}, ${b}, ${aValue})`
+    }
+    if (alpha !== undefined) return fallback
+    return raw
+  }
+
+  const normalizeStealthSettings = (raw: any) => {
+    const next = { ...(raw || {}) }
+    if (typeof next.background === "string" && typeof next.opacity === "number") {
+      next.background = normalizeColor(next.background, next.opacity, "rgba(15, 23, 42, 0.45)")
+    }
+    if ("opacity" in next) delete next.opacity
+    return next
   }
 
   const splitStealthLines = (text: string, maxChars: number) => {
@@ -193,6 +234,53 @@ const App = () => {
   }, [])
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem("moyu:stealthSettings")
+      if (raw) {
+        const parsed = normalizeStealthSettings(JSON.parse(raw))
+        setStealthSettings((prev) => ({
+          ...prev,
+          ...parsed
+        }))
+      }
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    const handler = (event: StorageEvent) => {
+      if (event.key !== "moyu:stealthSettings" || !event.newValue) return
+      try {
+        const parsed = normalizeStealthSettings(JSON.parse(event.newValue))
+        setStealthSettings((prev) => ({
+          ...prev,
+          ...parsed
+        }))
+      } catch {}
+    }
+    window.addEventListener("storage", handler)
+    return () => window.removeEventListener("storage", handler)
+  }, [])
+
+  useEffect(() => {
+    if (!isStealthMode) return
+    const handleWindowLeave = (event: MouseEvent) => {
+      const related = event.relatedTarget || (event as any).toElement
+      if (related) return
+      handleStealthLeave()
+    }
+    const handleBlur = () => {
+      if (stealthDraggingRef.current) return
+      handleStealthLeave()
+    }
+    window.addEventListener("mouseout", handleWindowLeave)
+    window.addEventListener("blur", handleBlur)
+    return () => {
+      window.removeEventListener("mouseout", handleWindowLeave)
+      window.removeEventListener("blur", handleBlur)
+    }
+  }, [isStealthMode])
+
+  useEffect(() => {
     if (!isStealthMode) return
     setViewMode("reading")
   }, [isStealthMode])
@@ -204,16 +292,6 @@ const App = () => {
   useEffect(() => {
     if (!isStealthMode) return
     if (activeBook || books.length === 0) return
-    try {
-      const raw = localStorage.getItem("moyu:stealthSettings")
-      if (raw) {
-        const parsed = JSON.parse(raw)
-        setStealthSettings((prev) => ({
-          ...prev,
-          ...parsed
-        }))
-      }
-    } catch {}
     let saved: { bookUrl: string; chapterIndex: number } | null = null
     try {
       saved = JSON.parse(localStorage.getItem("moyu:lastReading") || "null")
@@ -229,7 +307,6 @@ const App = () => {
   }, [isStealthMode, books, activeBook])
 
   useEffect(() => {
-    if (!isStealthMode) return
     try {
       localStorage.setItem("moyu:stealthSettings", JSON.stringify(stealthSettings))
     } catch {}
@@ -241,7 +318,7 @@ const App = () => {
     stealthBoundsTimerRef.current = window.setTimeout(() => {
       stealthApi.setBounds({ width: stealthSettings.width, height: stealthSettings.height })
     }, 120)
-  }, [isStealthMode, stealthSettings])
+  }, [stealthSettings])
 
   const loadBookSources = () => {
     setBookSourceLoading(true)
@@ -440,15 +517,6 @@ const App = () => {
       })
     }
   }, [isStealthMode])
-
-  useEffect(() => {
-    if (!isStealthMode) return
-    const stealthApi = (window as any).stealth
-    if (!stealthApi?.setPassthrough) return
-    if (showStealthSettings) {
-      stealthApi.setPassthrough(false)
-    }
-  }, [isStealthMode, showStealthSettings])
 
   useEffect(() => {
      if (viewMode === "reading" && activeBook) {
@@ -733,11 +801,16 @@ const App = () => {
     const stealthApi = (window as any).stealth
     if (stealthApi?.show) {
       await stealthApi.show()
-      const appApi = (window as any).app
-      appApi?.minimizeToTray?.()
       return
     }
     showAlert("无法打开隐蔽窗口", "当前环境不支持隐蔽窗口")
+  }
+
+  const handleStealthLeave = () => {
+    stealthHoverRef.current = false
+    if (stealthDraggingRef.current) return
+    ;(window as any).stealth?.setPassthrough(true)
+    ;(window as any).stealth?.hide?.()
   }
 
   const isReading = viewMode === "reading"
@@ -748,97 +821,60 @@ const App = () => {
 
   if (isStealthMode) {
     const stealthText = contentLoading ? "加载中..." : contentError ? contentError : (stealthLines[stealthLineIndex] || "")
-    const stealthBackground = hexToRgba(stealthSettings.background, stealthSettings.opacity)
+    const stealthBackground = normalizeColor(stealthSettings.background, undefined, "rgba(15, 23, 42, 0.45)")
+    const stealthTextColor = normalizeColor(stealthSettings.textColor, stealthSettings.textOpacity, "rgba(248, 250, 252, 1)")
     return (
       <div
-        className={`stealth-root ${stealthVisible ? "visible" : ""}`}
-        style={{ background: stealthBackground }}
+        className={`stealth-root ${stealthVisible ? "visible" : ""} ${stealthDragging ? "dragging" : ""}`}
+        style={{ color: stealthTextColor }}
         onMouseEnter={() => {
           stealthHoverRef.current = true
           ;(window as any).stealth?.setPassthrough(false)
         }}
-        onMouseLeave={() => {
-          stealthHoverRef.current = false
-          if (showStealthSettings) return
-          if (stealthDraggingRef.current) return
-          ;(window as any).stealth?.setPassthrough(true)
-          ;(window as any).stealth?.hide?.()
-        }}
+        onMouseLeave={handleStealthLeave}
+        onPointerLeave={handleStealthLeave}
       >
-        <div 
-           className="stealth-drag-bar" 
-           onMouseDown={(e) => {
-             e.preventDefault()
-             stealthDraggingRef.current = true
-             let lastScreenX = e.screenX
-             let lastScreenY = e.screenY
-             
-             const moveHandler = (ev: MouseEvent) => {
-                 const dx = ev.screenX - lastScreenX
-                 const dy = ev.screenY - lastScreenY
-                 if (dx !== 0 || dy !== 0) {
-                     (window as any).app?.moveWindow?.({ x: dx, y: dy })
-                     lastScreenX = ev.screenX
-                     lastScreenY = ev.screenY
-                 }
-             }
-             
-             const upHandler = () => {
-                 window.removeEventListener('mousemove', moveHandler)
-                 window.removeEventListener('mouseup', upHandler)
-                 stealthDraggingRef.current = false
-                 if (!stealthHoverRef.current && !showStealthSettings) {
-                   ;(window as any).stealth?.setPassthrough(true)
-                   ;(window as any).stealth?.hide?.()
-                 }
-             }
-             
-             window.addEventListener('mousemove', moveHandler)
-             window.addEventListener('mouseup', upHandler)
-           }}
-        />
+        <div className="stealth-bg" style={{ background: stealthBackground }} />
+        <div className="stealth-content">
+          <div 
+             className="stealth-drag-bar" 
+             onMouseDown={(e) => {
+               e.preventDefault()
+               stealthDraggingRef.current = true
+               setStealthDragging(true)
+               let lastScreenX = e.screenX
+               let lastScreenY = e.screenY
+               
+               const moveHandler = (ev: MouseEvent) => {
+                   const dx = ev.screenX - lastScreenX
+                   const dy = ev.screenY - lastScreenY
+                   if (dx !== 0 || dy !== 0) {
+                       (window as any).app?.moveWindow?.({ x: dx, y: dy })
+                       lastScreenX = ev.screenX
+                       lastScreenY = ev.screenY
+                   }
+               }
+               
+               const upHandler = () => {
+                   window.removeEventListener('mousemove', moveHandler)
+                   window.removeEventListener('mouseup', upHandler)
+                   stealthDraggingRef.current = false
+                   setStealthDragging(false)
+                  if (!stealthHoverRef.current) {
+                     ;(window as any).stealth?.setPassthrough(true)
+                     ;(window as any).stealth?.hide?.()
+                   }
+               }
+               
+               window.addEventListener('mousemove', moveHandler)
+               window.addEventListener('mouseup', upHandler)
+             }}
+          />
 
-        <div className="stealth-line" style={{ fontSize: `${stealthSettings.fontSize}px` }} onClick={handleStealthNext} onWheel={(e) => { e.deltaY > 0 ? handleStealthNext() : handleStealthPrev() }}>
-          {stealthText}
-        </div>
-        <div className="stealth-progress">
-          <span>{activeBook?.name}</span>
-          <span>{(chapters.find(c => c.index === activeChapterIndex))?.title || ""}</span>
-        </div>
-        {showStealthSettings && (
-          <div className="stealth-settings">
-            <div className="stealth-settings-header">
-              <span>隐蔽设置</span>
-              <button className="stealth-btn" onClick={() => setShowStealthSettings(false)}>关闭</button>
-            </div>
-            <div className="stealth-settings-body">
-              <div className="stealth-settings-row">
-                <label>字体大小</label>
-                <input type="range" min={12} max={36} value={stealthSettings.fontSize} onChange={(e) => setStealthSettings(prev => ({ ...prev, fontSize: Number(e.target.value) }))} />
-                <input type="number" min={12} max={36} value={stealthSettings.fontSize} onChange={(e) => setStealthSettings(prev => ({ ...prev, fontSize: Number(e.target.value) }))} />
-              </div>
-              <div className="stealth-settings-row">
-                <label>单行字数</label>
-                <input type="range" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
-                <input type="number" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
-              </div>
-              <div className="stealth-settings-row">
-                <label>背景透明</label>
-                <input type="range" min={0.1} max={0.9} step={0.05} value={stealthSettings.opacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, opacity: Number(e.target.value) }))} />
-                <input type="number" min={0.1} max={0.9} step={0.05} value={stealthSettings.opacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, opacity: Number(e.target.value) }))} />
-              </div>
-              <div className="stealth-settings-row">
-                <label>背景颜色</label>
-                <input type="color" value={stealthSettings.background} onChange={(e) => setStealthSettings(prev => ({ ...prev, background: e.target.value }))} />
-              </div>
-              <div className="stealth-settings-row">
-                <label>窗口尺寸</label>
-                <input type="number" min={280} max={900} value={stealthSettings.width} onChange={(e) => setStealthSettings(prev => ({ ...prev, width: Number(e.target.value) }))} />
-                <input type="number" min={50} max={200} value={stealthSettings.height} onChange={(e) => setStealthSettings(prev => ({ ...prev, height: Number(e.target.value) }))} />
-              </div>
-            </div>
+          <div className="stealth-line" style={{ fontSize: `${stealthSettings.fontSize}px` }} onClick={handleStealthNext} onWheel={(e) => { e.deltaY > 0 ? handleStealthNext() : handleStealthPrev() }}>
+            {stealthText}
           </div>
-        )}
+        </div>
       </div>
     )
   }
@@ -1287,6 +1323,46 @@ const App = () => {
             <section className="setting-section">
               <h4>数据管理</h4>
               <button className="btn secondary small" onClick={() => confirmAction("清空缓存", "确定要清空所有已缓存的章节内容吗？", () => contentCacheRef.current.clear())}>清空正文缓存</button>
+            </section>
+            <section className="setting-section">
+              <h4>隐蔽窗口</h4>
+              <div className="setting-options stealth-setting-options">
+                <div className="stealth-setting-row">
+                  <label>字体大小</label>
+                  <input type="range" min={12} max={36} value={stealthSettings.fontSize} onChange={(e) => setStealthSettings(prev => ({ ...prev, fontSize: Number(e.target.value) }))} />
+                  <input type="number" min={12} max={36} value={stealthSettings.fontSize} onChange={(e) => setStealthSettings(prev => ({ ...prev, fontSize: Number(e.target.value) }))} />
+                </div>
+                <div className="stealth-setting-row">
+                  <label>单行字数</label>
+                  <input type="range" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
+                  <input type="number" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
+                </div>
+                <div className="stealth-setting-row">
+                  <label>背景颜色</label>
+                  <input type="text" value={stealthSettings.background} onChange={(e) => setStealthSettings(prev => ({ ...prev, background: e.target.value }))} placeholder="rgba(15, 23, 42, 0.45) 或 #0F172A80" />
+                  <span className="stealth-setting-hint">{stealthSettings.background.toUpperCase()}</span>
+                </div>
+                <div className="stealth-setting-row">
+                  <label>文字颜色</label>
+                  <input type="color" value={stealthSettings.textColor} onChange={(e) => setStealthSettings(prev => ({ ...prev, textColor: e.target.value }))} />
+                  <span className="stealth-setting-hint">{stealthSettings.textColor.toUpperCase()}</span>
+                </div>
+                <div className="stealth-setting-row">
+                  <label>文字透明</label>
+                  <input type="range" min={0} max={1} step={0.05} value={stealthSettings.textOpacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, textOpacity: Number(e.target.value) }))} />
+                  <input type="number" min={0} max={1} step={0.05} value={stealthSettings.textOpacity} onChange={(e) => setStealthSettings(prev => ({ ...prev, textOpacity: Number(e.target.value) }))} />
+                </div>
+                <div className="stealth-setting-row">
+                  <label>窗口宽度</label>
+                  <input type="range" min={280} max={900} value={stealthSettings.width} onChange={(e) => setStealthSettings(prev => ({ ...prev, width: Number(e.target.value) }))} />
+                  <input type="number" min={280} max={900} value={stealthSettings.width} onChange={(e) => setStealthSettings(prev => ({ ...prev, width: Number(e.target.value) }))} />
+                </div>
+                <div className="stealth-setting-row">
+                  <label>窗口高度</label>
+                  <input type="range" min={50} max={200} value={stealthSettings.height} onChange={(e) => setStealthSettings(prev => ({ ...prev, height: Number(e.target.value) }))} />
+                  <input type="number" min={50} max={200} value={stealthSettings.height} onChange={(e) => setStealthSettings(prev => ({ ...prev, height: Number(e.target.value) }))} />
+                </div>
+              </div>
             </section>
           </div>
         )}

@@ -227,7 +227,6 @@ app.whenReady().then(async () => {
     if (stealthWindow) {
       stealthWindow.show()
       stealthWindow.webContents.send("stealth:visible", true)
-      await minimizeToTray()
       return true
     }
     return false
@@ -261,7 +260,6 @@ app.whenReady().then(async () => {
     if (visible) stealthWindow.hide()
     else {
       stealthWindow.show()
-      void minimizeToTray()
     }
     stealthWindow.webContents.send("stealth:visible", !visible)
   })
