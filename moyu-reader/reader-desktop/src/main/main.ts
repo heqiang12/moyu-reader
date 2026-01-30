@@ -154,6 +154,13 @@ app.whenReady().then(async () => {
   log("App ready")
   loadSettings()
   await ensureBackend()
+  ipcMain.on('app:window-move', (event, { x, y }) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win) {
+      const [cx, cy] = win.getPosition()
+      win.setPosition(cx + x, cy + y)
+    }
+  })
   ipcMain.handle("backend:health", async () => {
     try {
       const controller = new AbortController()

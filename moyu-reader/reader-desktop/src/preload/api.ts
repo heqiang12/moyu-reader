@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("stealth", {
 
 contextBridge.exposeInMainWorld("app", {
   minimizeToTray: () => ipcRenderer.invoke("app:minimizeToTray"),
+  moveWindow: (delta: { x: number, y: number }) => ipcRenderer.send("app:window-move", delta),
   showMain: () => ipcRenderer.invoke("app:showMain"),
   getCloseAction: () => ipcRenderer.invoke("app:getCloseAction"),
   setCloseAction: (action: 'ask' | 'exit' | 'hide') => ipcRenderer.invoke("app:setCloseAction", action),

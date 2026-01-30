@@ -55,6 +55,8 @@ const App = () => {
   const stealthLinesRef = useRef<string[]>([])
   const stealthLineIndexRef = useRef(0)
   const stealthBoundsTimerRef = useRef<number | null>(null)
+  const stealthDraggingRef = useRef(false)
+  const stealthHoverRef = useRef(false)
   const [stealthSettings, setStealthSettings] = useState({
     width: 480,
     height: 80,
@@ -751,17 +753,51 @@ const App = () => {
       <div
         className={`stealth-root ${stealthVisible ? "visible" : ""}`}
         style={{ background: stealthBackground }}
-        onMouseEnter={() => (window as any).stealth?.setPassthrough(false)}
+        onMouseEnter={() => {
+          stealthHoverRef.current = true
+          ;(window as any).stealth?.setPassthrough(false)
+        }}
         onMouseLeave={() => {
+          stealthHoverRef.current = false
           if (showStealthSettings) return
+          if (stealthDraggingRef.current) return
           ;(window as any).stealth?.setPassthrough(true)
           ;(window as any).stealth?.hide?.()
         }}
       >
-        <div className="stealth-drag-bar" />
-        <div className="stealth-toolbar">
-          <button className="stealth-btn" onClick={() => setShowStealthSettings((v) => !v)}>设置</button>
-        </div>
+        <div 
+           className="stealth-drag-bar" 
+           onMouseDown={(e) => {
+             e.preventDefault()
+             stealthDraggingRef.current = true
+             let lastScreenX = e.screenX
+             let lastScreenY = e.screenY
+             
+             const moveHandler = (ev: MouseEvent) => {
+                 const dx = ev.screenX - lastScreenX
+                 const dy = ev.screenY - lastScreenY
+                 if (dx !== 0 || dy !== 0) {
+                     (window as any).app?.moveWindow?.({ x: dx, y: dy })
+                     lastScreenX = ev.screenX
+                     lastScreenY = ev.screenY
+                 }
+             }
+             
+             const upHandler = () => {
+                 window.removeEventListener('mousemove', moveHandler)
+                 window.removeEventListener('mouseup', upHandler)
+                 stealthDraggingRef.current = false
+                 if (!stealthHoverRef.current && !showStealthSettings) {
+                   ;(window as any).stealth?.setPassthrough(true)
+                   ;(window as any).stealth?.hide?.()
+                 }
+             }
+             
+             window.addEventListener('mousemove', moveHandler)
+             window.addEventListener('mouseup', upHandler)
+           }}
+        />
+
         <div className="stealth-line" style={{ fontSize: `${stealthSettings.fontSize}px` }} onClick={handleStealthNext} onWheel={(e) => { e.deltaY > 0 ? handleStealthNext() : handleStealthPrev() }}>
           {stealthText}
         </div>
