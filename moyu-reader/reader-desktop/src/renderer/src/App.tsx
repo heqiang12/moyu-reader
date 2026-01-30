@@ -999,7 +999,7 @@ const App = () => {
             </button>
           </nav>
           <div className="status">
-             <div>后端: {backendReady ? "正常" : "检测中..."}</div>
+             <div>后端: {backendReady ? "正常 (43967)" : "检测中..."} | 前端: {window.location.port}</div>
           </div>
         </aside>
       )}

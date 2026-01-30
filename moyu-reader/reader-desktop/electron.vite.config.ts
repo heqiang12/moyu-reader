@@ -18,7 +18,7 @@ export default defineConfig({
     plugins: [react()],
     server: {
        host: true,
-       port: 5173,
+       port: 5188,
        proxy: {
          "/reader3": {
            target: "http://localhost:43967",

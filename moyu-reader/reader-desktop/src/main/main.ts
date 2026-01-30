@@ -51,7 +51,6 @@ const loadSettings = () => {
 const saveSettings = () => {
   const path = getSettingsPath()
   try {
-  try {
     writeFileSync(path, JSON.stringify({ closeAction, shortcuts }), 'utf-8')
     log(`Saved settings: closeAction=${closeAction}, shortcuts=${JSON.stringify(shortcuts)}`)
   } catch {}
@@ -154,6 +153,9 @@ const createWindow = () => {
     }
   })
   stealthWindow.setIgnoreMouseEvents(true, { forward: true })
+  if (devServerUrl) {
+    stealthWindow.loadURL(`${devServerUrl}?mode=stealth`)
+  } else {
     stealthWindow.loadFile(join(__dirname, "../renderer/index.html"), { search: "mode=stealth" })
   }
 }
