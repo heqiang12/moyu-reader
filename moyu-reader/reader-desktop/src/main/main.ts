@@ -102,6 +102,22 @@ const resolvePreloadPath = () => {
   return join(__dirname, "../preload/preload.js")
 }
 
+const resolveDevServerUrl = () => {
+  const raw =
+    process.env.VITE_DEV_SERVER_URL ||
+    process.env.ELECTRON_RENDERER_URL ||
+    process.env.RENDERER_URL
+
+  if (raw) {
+    return raw.endsWith("/") ? raw : `${raw}/`
+  }
+
+  if (app.isPackaged) return ""
+
+  const port = process.env.VITE_PORT || process.env.PORT || "5188"
+  return `http://localhost:${port}/`
+}
+
 const createWindow = () => {
   const preloadPath = resolvePreloadPath()
   mainWindow = new BrowserWindow({
@@ -114,7 +130,7 @@ const createWindow = () => {
     }
   })
 
-  const devServerUrl = process.env.VITE_DEV_SERVER_URL || (!app.isPackaged ? "http://localhost:5173/" : "")
+  const devServerUrl = resolveDevServerUrl()
   if (devServerUrl) {
     mainWindow.loadURL(devServerUrl)
   } else {
@@ -154,7 +170,9 @@ const createWindow = () => {
   })
   stealthWindow.setIgnoreMouseEvents(true, { forward: true })
   if (devServerUrl) {
-    stealthWindow.loadURL(`${devServerUrl}?mode=stealth`)
+    const url = new URL(devServerUrl)
+    url.searchParams.set("mode", "stealth")
+    stealthWindow.loadURL(url.toString())
   } else {
     stealthWindow.loadFile(join(__dirname, "../renderer/index.html"), { search: "mode=stealth" })
   }
