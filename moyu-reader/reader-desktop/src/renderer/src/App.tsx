@@ -78,14 +78,13 @@ const ShortcutInput = ({ value, onChange }: { value: string, onChange: (v: strin
 
 const App = () => {
   const [backendReady, setBackendReady] = useState<boolean | null>(null)
-  const [books, setBooks] = useState<Book[]>([]) // 书架书籍
+  const [books, setBooks] = useState<Book[]>([])
   const [chapters, setChapters] = useState<BookChapter[]>([])
   
-  // 视图状态
   const [viewMode, setViewMode] = useState<"bookshelf" | "discovery" | "detail" | "reading" | "source" | "settings">("bookshelf")
   const [previousView, setPreviousView] = useState<"bookshelf" | "discovery">("bookshelf")
+  const [readingReturnView, setReadingReturnView] = useState<"bookshelf" | "detail" | "discovery" | null>(null)
   
-  // 当前选中的书籍（可能是书架的 Book，也可能是搜索结果的 SearchBook）
   const [activeBook, setActiveBook] = useState<Book | SearchBook | null>(null)
   const [activeChapterIndex, setActiveChapterIndex] = useState<number | null>(null)
   
@@ -427,8 +426,14 @@ const App = () => {
   // 进入详情页
 
 
-  // 开始阅读（从详情页或书架）
   const handleStartReading = (book: Book | SearchBook, chapterIndex: number) => {
+    if (viewMode === "detail") {
+      setReadingReturnView("detail")
+    } else if (viewMode === "bookshelf" || viewMode === "discovery") {
+      setReadingReturnView(viewMode)
+    } else {
+      setReadingReturnView(null)
+    }
     const startIndex = "durChapterIndex" in book && book.durChapterIndex > 0 && chapterIndex === 0
       ? book.durChapterIndex
       : chapterIndex
@@ -441,6 +446,14 @@ const App = () => {
     if (detailChapters.length === 0) {
       const sourceUrl = (book as SearchBook).origin
       getChapterList(book.bookUrl, sourceUrl).then(setChapters)
+    }
+  }
+
+  const handleExitReading = () => {
+    if (readingReturnView) {
+      setViewMode(readingReturnView)
+    } else {
+      setViewMode("bookshelf")
     }
   }
 
@@ -1310,7 +1323,7 @@ const App = () => {
              )}
              <div className="reader-main">
                 <div className="reader-header">
-                   <button className="btn secondary small" onClick={() => setViewMode("bookshelf")}>退出阅读</button>
+                   <button className="btn secondary small" onClick={handleExitReading}>退出阅读</button>
                    <div className="reader-info">
                       <h3>{activeBook.name}</h3>
                       <span>{(chapters.find(c => c.index === activeChapterIndex))?.title}</span>
