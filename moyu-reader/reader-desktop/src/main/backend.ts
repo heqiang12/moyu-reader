@@ -42,11 +42,17 @@ const ensureJar = async () => {
 export const ensureBackend = async () => {
   if (await health()) return
   const jar = await ensureJar()
-  child = spawn("java", ["--add-opens", "java.base/java.io=ALL-UNNAMED", "-jar", jar, `--reader.server.port=${PORT}`], {
+  const storagePath = join(process.cwd(), "..", "..", "storage")
+  const storageArg = existsSync(storagePath) ? [`-Dreader.app.storagePath=${storagePath}`] : []
+  child = spawn(
+    "java",
+    ["--add-opens", "java.base/java.io=ALL-UNNAMED", ...storageArg, "-jar", jar, `--reader.server.port=${PORT}`],
+    {
     cwd: join(process.cwd(), "../reader-backend"),
     stdio: "inherit",
     shell: true
-  })
+    }
+  )
   for (let i = 0; i < 20; i++) {
     if (await health()) return
     await sleep(500)

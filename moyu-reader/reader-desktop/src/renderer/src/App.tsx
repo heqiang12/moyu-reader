@@ -753,7 +753,7 @@ const App = () => {
           } else {
               setActiveBook(targetSource)
               setDetailLoading(true)
-              const list = await getChapterList(targetSource.bookUrl)
+              const list = await getChapterList(targetSource.bookUrl, targetSource.origin)
               setDetailChapters(list)
               if (viewMode === "reading") setChapters(list) // 关键：同步更新
               setDetailLoading(false)
