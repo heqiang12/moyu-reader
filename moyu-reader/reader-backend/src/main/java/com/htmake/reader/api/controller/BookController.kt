@@ -473,8 +473,11 @@ class BookController(coroutineContext: CoroutineContext): BaseController(corouti
             // 看看有没有缓存数据
             var cacheInfo: Book? = bookInfoCache.getAsString(bookUrl)?.toMap()?.toDataClass()
             if (cacheInfo != null) {
-                // 使用缓存的书籍信息包含的书源
+                // 使用缓存的书籍信息和包含的书源
                 bookSource = getBookSourceString(context, cacheInfo.origin)
+                if (bookInfo == null) {
+                    bookInfo = mergeBookCacheInfo(cacheInfo)
+                }
             }
             if (chapterUrl.isNullOrEmpty() && chapterIndex >= 0) {
                 // 根据 url 和 index 获取章节内容
