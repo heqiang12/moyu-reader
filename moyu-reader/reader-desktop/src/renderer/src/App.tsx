@@ -24,6 +24,12 @@ import {
 } from "./api/client"
 import "./App.css"
 
+type ReadingCursor = {
+  bookUrl: string
+  origin: string
+  chapterIndex: number
+  contentOffset?: number
+}
 
 const mapKey = (e: React.KeyboardEvent) => {
   e.preventDefault()
@@ -87,6 +93,7 @@ const App = () => {
   
   const [activeBook, setActiveBook] = useState<Book | SearchBook | null>(null)
   const [activeChapterIndex, setActiveChapterIndex] = useState<number | null>(null)
+  const [readingCursor, setReadingCursor] = useState<ReadingCursor | null>(null)
   
   // 详情页专用状态
   const [detailChapters, setDetailChapters] = useState<BookChapter[]>([])
@@ -352,28 +359,49 @@ const App = () => {
 
   useEffect(() => {
     if (!isStealthMode) return
-    const handleWindowLeave = (event: MouseEvent) => {
-      const related = event.relatedTarget || (event as any).toElement
-      if (related) return
-      handleStealthLeave()
-    }
-    const handleBlur = () => {
-      if (stealthDraggingRef.current) return
-      handleStealthLeave()
-    }
-    window.addEventListener("mouseout", handleWindowLeave)
-    window.addEventListener("blur", handleBlur)
-    return () => {
-      window.removeEventListener("mouseout", handleWindowLeave)
-      window.removeEventListener("blur", handleBlur)
-    }
+    setViewMode("reading")
+    document.body.style.background = "transparent"
   }, [isStealthMode])
 
   useEffect(() => {
     if (!isStealthMode) return
-    setViewMode("reading")
-    document.body.style.background = "transparent"
-  }, [isStealthMode])
+    if (!readingCursor) return
+    const appApi = (window as any).app
+    if (!appApi || !appApi.updateReadingCursor) return
+    appApi.updateReadingCursor(readingCursor)
+  }, [isStealthMode, readingCursor])
+
+  useEffect(() => {
+    if (viewMode !== "reading") return
+    if (!activeBook) return
+    if (activeChapterIndex === null) return
+    const origin = (activeBook as SearchBook).origin || ""
+    setReadingCursor(prev => {
+      if (prev && prev.bookUrl === activeBook.bookUrl && prev.origin === origin && prev.chapterIndex === activeChapterIndex) {
+        return prev
+      }
+      return {
+        bookUrl: activeBook.bookUrl,
+        origin,
+        chapterIndex: activeChapterIndex
+      }
+    })
+  }, [viewMode, activeBook, activeChapterIndex])
+
+  useEffect(() => {
+    const appApi = (window as any).app
+    if (!appApi || !appApi.onInitReadingCursor) return
+    const off = appApi.onInitReadingCursor((cursor: ReadingCursor) => {
+      if (!cursor) return
+      setReadingCursor(cursor)
+      const book = books.find(b => b.bookUrl === cursor.bookUrl)
+      if (!book) return
+      setActiveBook(book)
+      setActiveChapterIndex(cursor.chapterIndex)
+      setViewMode("reading")
+    })
+    return off
+  }, [books])
 
   const loadBookshelf = () => {
     getBookshelf().then(setBooks).catch(console.error)
@@ -711,6 +739,12 @@ const App = () => {
       .catch(e => showAlert("加入失败", e.message))
       .finally(() => setSavingBookUrl(""))
   }
+  const handleStartStealthReadingFromDetail = () => {
+    if (!activeBook) return
+    const startIndex = detailChapters.length > 0 ? detailChapters[0].index : 0
+    handleStartReading(activeBook, startIndex)
+    void handleOpenStealth()
+  }
   const handleOpenDetail = (book: Book | SearchBook) => {
     // 记录来源，用于返回和左侧菜单高亮
     if (viewMode === "bookshelf" || viewMode === "discovery") {
@@ -902,6 +936,25 @@ const App = () => {
 
 
   const handleOpenStealth = async () => {
+    if (!activeBook || activeChapterIndex === null) {
+      showAlert("无法打开隐蔽窗口", "当前未处于阅读状态")
+      return
+    }
+    const origin = (activeBook as SearchBook).origin || ""
+    const cursor: ReadingCursor = readingCursor ?? {
+      bookUrl: activeBook.bookUrl,
+      origin,
+      chapterIndex: activeChapterIndex
+    }
+    const appApi = (window as any).app
+    if (appApi?.openStealth && appApi?.hideMain) {
+      setReadingCursor(cursor)
+      try {
+        await appApi.openStealth(cursor)
+        await appApi.hideMain()
+        return
+      } catch {}
+    }
     const stealthApi = (window as any).stealth
     if (stealthApi?.show) {
       await stealthApi.show()
@@ -1167,6 +1220,7 @@ const App = () => {
                         {books.some(b => b.bookUrl === activeBook.bookUrl) ? "已在书架" : "加入书架"}
                       </button>
                       <button className="btn btn-outline" onClick={() => handleStartReading(activeBook, 0)}>开始阅读</button>
+                      <button className="btn btn-outline" onClick={handleStartStealthReadingFromDetail}>隐蔽阅读</button>
                    </div>
 
                    <div className="detail-description">

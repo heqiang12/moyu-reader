@@ -14,6 +14,13 @@ let shortcuts = {
   opacityUp: "Control+Alt+Up",
   opacityDown: "Control+Alt+Down"
 }
+type ReadingCursor = {
+  bookUrl: string
+  origin: string
+  chapterIndex: number
+  contentOffset?: number
+}
+let readingCursor: ReadingCursor | null = null
 let isQuitting = false
 
 const log = (msg: string) => {
@@ -62,6 +69,19 @@ const showMainWindow = () => {
     mainWindow.show()
   }
   mainWindow.focus()
+  if (stealthWindow && stealthWindow.isVisible()) {
+    stealthWindow.hide()
+    stealthWindow.webContents.send("stealth:visible", false)
+  }
+  if (readingCursor) {
+    mainWindow.webContents.send("app:initReadingCursor", readingCursor)
+  }
+  return true
+}
+
+const hideMainWindow = () => {
+  if (!mainWindow) return false
+  void minimizeToTray()
   return true
 }
 
@@ -262,6 +282,10 @@ app.whenReady().then(async () => {
     return showMainWindow()
   })
 
+  ipcMain.handle("app:hideMain", async () => {
+    return hideMainWindow()
+  })
+
   ipcMain.handle("app:getCloseAction", async () => {
     return closeAction
   })
@@ -296,6 +320,19 @@ app.whenReady().then(async () => {
     saveSettings()
     registerShortcuts()
     return true
+  })
+  ipcMain.handle("app:openStealth", async (_, cursor: ReadingCursor) => {
+    readingCursor = cursor
+    if (!stealthWindow) return false
+    if (!stealthWindow.isVisible()) {
+      stealthWindow.show()
+    }
+    stealthWindow.webContents.send("stealth:visible", true)
+    stealthWindow.webContents.send("stealth:initCursor", cursor)
+    return true
+  })
+  ipcMain.on("app:updateReadingCursor", (_, cursor: ReadingCursor) => {
+    readingCursor = cursor
   })
   
   ipcMain.handle("stealth:setPassthrough", async (_, enable: boolean) => {
