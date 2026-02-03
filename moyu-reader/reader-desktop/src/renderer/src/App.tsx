@@ -105,21 +105,20 @@ const App = () => {
   const contentCacheRef = useRef<Map<string, string>>(new Map())
   const lastProgressKeyRef = useRef<string>("")
   const maxCacheSize = 40
-  const [stealthLines, setStealthLines] = useState<string[]>([])
   const [stealthLineIndex, setStealthLineIndex] = useState(0)
   const [stealthVisible, setStealthVisible] = useState(false)
   const [stealthDragging, setStealthDragging] = useState(false)
   const pendingStealthIndexRef = useRef<"last" | "first" | null>(null)
-  const stealthLinesRef = useRef<string[]>([])
   const stealthLineIndexRef = useRef(0)
   const stealthBoundsTimerRef = useRef<number | null>(null)
   const stealthDraggingRef = useRef(false)
   const stealthHoverRef = useRef(false)
+  const stealthBoundariesRef = useRef<Array<{ start: number; end: number }>>([])
   const [stealthSettings, setStealthSettings] = useState({
     width: 480,
     height: 80,
     fontSize: 20,
-    lineChars: 26,
+    lineChars: 80,
     background: "#0F172A",
     backgroundOpacity: 0.45,
     textColor: "#f8fafc",
@@ -262,31 +261,32 @@ const App = () => {
     return next
   }
 
-  const splitStealthLines = (text: string, maxChars: number) => {
-    const lines: string[] = []
-    let buffer = ""
-    let lastBreak = -1
-    const isPunct = (char: string) => "，,。！？!?；;：:、".includes(char)
-    for (const char of text) {
-      buffer += char
-      if (isPunct(char)) lastBreak = buffer.length
-      const softBreak = isPunct(char) && buffer.length >= Math.max(6, Math.floor(maxChars * 0.5))
-      if (buffer.length >= maxChars || softBreak) {
-        if (lastBreak > 0 && buffer.length >= maxChars) {
-          const head = buffer.slice(0, lastBreak).trim()
-          if (head) lines.push(head)
-          buffer = buffer.slice(lastBreak).trimStart()
+  const computeStealthBoundaries = (text: string, maxChars: number) => {
+    const boundaries: Array<{ start: number; end: number }> = []
+    let start = 0
+    let lastBreakPos = -1
+    const isPunct = (ch: string) => "，,。！？!?；;：:、".includes(ch)
+    let len = 0
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i]
+      len++
+      if (isPunct(ch)) lastBreakPos = i + 1
+      const softBreak = isPunct(ch) && len >= Math.max(6, Math.floor(maxChars * 0.5))
+      if (len >= maxChars || softBreak) {
+        if (lastBreakPos > 0 && len >= maxChars) {
+          const headEnd = lastBreakPos
+          if (headEnd > start) boundaries.push({ start, end: headEnd })
+          start = headEnd
         } else {
-          const line = buffer.trim()
-          if (line) lines.push(line)
-          buffer = ""
+          boundaries.push({ start, end: i + 1 })
+          start = i + 1
         }
-        lastBreak = -1
+        lastBreakPos = -1
+        len = 0
       }
     }
-    const tail = buffer.trim()
-    if (tail) lines.push(tail)
-    return lines.filter(Boolean)
+    if (start < text.length) boundaries.push({ start, end: text.length })
+    return boundaries
   }
 
   const showAlert = (title: string, msg: string) => {
@@ -654,12 +654,11 @@ const App = () => {
     if (!isStealthMode) return
     const normalized = content.replace(/\r/g, "").replace(/\n+/g, "")
     const baseText = normalized || content
-    const lines = baseText ? splitStealthLines(baseText, stealthSettings.lineChars) : []
-    setStealthLines(lines)
-    stealthLinesRef.current = lines
+    const boundaries = baseText ? computeStealthBoundaries(baseText, stealthSettings.lineChars) : []
+    stealthBoundariesRef.current = boundaries
     const pending = pendingStealthIndexRef.current
     if (pending === "last") {
-      const nextIndex = Math.max(lines.length - 1, 0)
+      const nextIndex = Math.max(boundaries.length - 1, 0)
       setStealthLineIndex(nextIndex)
       stealthLineIndexRef.current = nextIndex
     } else if (pending === "first") {
@@ -667,8 +666,8 @@ const App = () => {
       stealthLineIndexRef.current = 0
     } else {
       const progress = readingCursor?.progress
-      if (typeof progress === "number" && lines.length > 0) {
-        const idx = Math.max(0, Math.min(lines.length - 1, Math.round(progress * (lines.length - 1))))
+      if (typeof progress === "number" && boundaries.length > 0) {
+        const idx = Math.max(0, Math.min(boundaries.length - 1, Math.round(progress * (boundaries.length - 1))))
         setStealthLineIndex(idx)
         stealthLineIndexRef.current = idx
       } else {
@@ -680,7 +679,7 @@ const App = () => {
   }, [content, isStealthMode, stealthSettings.lineChars])
 
   const handleStealthNext = () => {
-    const total = stealthLinesRef.current.length
+    const total = stealthBoundariesRef.current.length
     if (stealthLineIndexRef.current < total - 1) {
       const next = stealthLineIndexRef.current + 1
       stealthLineIndexRef.current = next
@@ -696,7 +695,7 @@ const App = () => {
   }
 
   const handleStealthPrev = () => {
-    const total = stealthLinesRef.current.length
+    const total = stealthBoundariesRef.current.length
     if (stealthLineIndexRef.current > 0) {
       const next = stealthLineIndexRef.current - 1
       stealthLineIndexRef.current = next
@@ -1094,7 +1093,16 @@ const App = () => {
     .filter(Boolean)
 
   if (isStealthMode) {
-    const stealthText = contentLoading ? "加载中..." : contentError ? contentError : (stealthLines[stealthLineIndex] || "")
+    const stealthText = (() => {
+      if (contentLoading) return "加载中..."
+      if (contentError) return contentError
+      const boundaries = stealthBoundariesRef.current
+      const b = boundaries[stealthLineIndex]
+      if (!b) return ""
+      const normalized = content.replace(/\r/g, "").replace(/\n+/g, "")
+      const baseText = normalized || content
+      return baseText.slice(b.start, b.end)
+    })()
     const stealthBackground = normalizeColor(stealthSettings.background, stealthSettings.backgroundOpacity, "rgba(15, 23, 42, 0.45)")
     const stealthTextColor = normalizeColor(stealthSettings.textColor, stealthSettings.textOpacity, "rgba(248, 250, 252, 1)")
     return (
@@ -1655,8 +1663,8 @@ const App = () => {
                 </div>
                 <div className="stealth-setting-row">
                   <label>单行字数</label>
-                  <input type="range" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
-                  <input type="number" min={10} max={60} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
+                  <input type="range" min={10} max={200} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
+                  <input type="number" min={10} max={200} value={stealthSettings.lineChars} onChange={(e) => setStealthSettings(prev => ({ ...prev, lineChars: Number(e.target.value) }))} />
                 </div>
                 <div className="stealth-setting-row">
                   <label>背景颜色</label>

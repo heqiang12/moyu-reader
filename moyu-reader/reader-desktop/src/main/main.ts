@@ -91,7 +91,11 @@ const ensureTray = async () => {
   if (tray) return tray
   if (trayCreating) return trayCreating
   trayCreating = (async () => {
-    const nextTray = new Tray(nativeImage.createEmpty())
+    const iconPath = app.isPackaged
+      ? join(process.resourcesPath, "logo.ico")
+      : join(__dirname, "../../logo.ico")
+    const image = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty()
+    const nextTray = new Tray(image)
     tray = nextTray
     nextTray.setToolTip("Moyu Reader")
     nextTray.on("click", () => {
@@ -110,8 +114,10 @@ const ensureTray = async () => {
       }
     ]))
     try {
-      const icon = await app.getFileIcon(process.execPath)
-      nextTray.setImage(icon)
+      if (image.isEmpty()) {
+        const icon = await app.getFileIcon(process.execPath)
+        nextTray.setImage(icon)
+      }
     } catch {}
     trayCreating = null
     return nextTray
@@ -148,9 +154,13 @@ const resolveDevServerUrl = () => {
 
 const createWindow = () => {
   const preloadPath = resolvePreloadPath()
+  const iconPath = app.isPackaged
+    ? join(process.resourcesPath, "logo.ico")
+    : join(__dirname, "../../logo.ico")
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
+    icon: iconPath,
     webPreferences: {
       contextIsolation: true,
       webSecurity: false,
