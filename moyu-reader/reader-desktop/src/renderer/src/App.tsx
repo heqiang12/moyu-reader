@@ -737,9 +737,17 @@ const App = () => {
   useEffect(() => {
      if (viewMode === "reading" && activeBook) {
          getAvailableBookSource(activeBook.bookUrl)
-             .then(list => setAvailableSources(list))
+             .then(list => setAvailableSources((prev) => mergeSources(prev, list)))
              .catch(() => {})
      }
+  }, [viewMode, activeBook?.bookUrl])
+
+  useEffect(() => {
+    if (viewMode !== "detail") return
+    if (!activeBook) return
+    getAvailableBookSource(activeBook.bookUrl)
+      .then(list => setAvailableSources((prev) => mergeSources(prev, list)))
+      .catch(() => {})
   }, [viewMode, activeBook?.bookUrl])
 
   // Ref to hold the close function
@@ -823,6 +831,18 @@ const App = () => {
       .catch(e => showAlert("加入失败", e.message))
       .finally(() => setSavingBookUrl(""))
   }
+
+  function mergeSources(prev: SearchBook[], next: SearchBook[]) {
+    const keyOf = (s: SearchBook) => `${s.origin || ""}||${s.bookUrl || ""}`
+    const map = new Map<string, SearchBook>()
+    next.forEach((s) => map.set(keyOf(s), s))
+    prev.forEach((s) => {
+      const k = keyOf(s)
+      if (!map.has(k)) map.set(k, s)
+    })
+    return Array.from(map.values())
+  }
+
   const handleStartStealthReadingFromDetail = () => {
     if (!activeBook) return
     const startIndex = detailChapters.length > 0 ? detailChapters[0].index : 0
@@ -852,16 +872,16 @@ const App = () => {
     // 关键逻辑：填充可用书源
     const searchBook = book as SearchBook & { sources?: SearchBook[] }
     if (searchBook.sources && searchBook.sources.length > 0) {
-        setAvailableSources(searchBook.sources)
+        setAvailableSources((prev) => mergeSources(prev, searchBook.sources || []))
     } else {
-        setAvailableSources([]) 
         getAvailableBookSource(book.bookUrl)
-            .then(list => setAvailableSources(list))
+            .then(list => setAvailableSources((prev) => mergeSources(prev, list)))
             .catch(() => {})
     }
   }
 
   const [availableSources, setAvailableSources] = useState<SearchBook[]>([])
+  const [sourcesRefreshing, setSourcesRefreshing] = useState(false)
   
   const handleSwitchSource = async (targetSource: SearchBook) => {
       if (!activeBook) return
@@ -878,7 +898,7 @@ const App = () => {
               showToast("换源成功")
               
               setDetailLoading(true)
-              const list = await getChapterList(updatedBook.bookUrl)
+              const list = await getChapterList(updatedBook.bookUrl, updatedBook.origin)
               setDetailChapters(list)
               if (viewMode === "reading") setChapters(list) // 关键：如果在阅读中，同步更新阅读目录
               setDetailLoading(false)
@@ -1150,6 +1170,14 @@ const App = () => {
 
   return (
     <div className="app" data-theme={theme}>
+      {readingSourceLoading && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ alignItems: "center", gap: 16 }}>
+            <div className="loader" />
+            <div className="modal-header">正在切换书源</div>
+          </div>
+        </div>
+      )}
       {!isReading && (
         <aside className="sidebar">
           <div className="brand">
@@ -1312,14 +1340,15 @@ const App = () => {
                            className="btn-refresh" 
                            title="刷新书源" 
                            onClick={() => {
-                               setDetailLoading(true)
+                               if (sourcesRefreshing) return
+                               setSourcesRefreshing(true)
                                getAvailableBookSource(activeBook.bookUrl, 1)
                                    .then(list => {
-                                       setAvailableSources(list)
+                                       setAvailableSources((prev) => mergeSources(prev, list))
                                        showToast(`已发现 ${list.length} 个书源`)
                                    })
                                    .catch(e => showAlert("刷新失败", e.message))
-                                   .finally(() => setDetailLoading(false))
+                                   .finally(() => setSourcesRefreshing(false))
                            }}
                         >
                            🔄

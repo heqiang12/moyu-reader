@@ -6,6 +6,7 @@ import { ensureBackend, stopBackend } from "./backend"
 let mainWindow: BrowserWindow | null = null
 let stealthWindow: BrowserWindow | null = null
 let tray: Tray | null = null
+let trayCreating: Promise<Tray> | null = null
 let closeAction: 'ask' | 'exit' | 'hide' = 'ask'
 let shortcuts = {
   boss: "Control+Alt+M",
@@ -88,28 +89,34 @@ const hideMainWindow = () => {
 
 const ensureTray = async () => {
   if (tray) return tray
-  let icon = nativeImage.createEmpty()
-  try {
-    icon = await app.getFileIcon(process.execPath)
-  } catch {}
-  tray = new Tray(icon)
-  tray.setToolTip("Moyu Reader")
-  tray.on("click", () => {
-    showMainWindow()
-  })
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "显示主界面", click: () => showMainWindow() },
-    { label: "隐藏主界面", click: () => mainWindow?.hide() },
-    { type: "separator" },
-    { 
-      label: "退出应用", 
-      click: () => {
-        isQuitting = true
-        app.quit()
-      } 
-    }
-  ]))
-  return tray
+  if (trayCreating) return trayCreating
+  trayCreating = (async () => {
+    const nextTray = new Tray(nativeImage.createEmpty())
+    tray = nextTray
+    nextTray.setToolTip("Moyu Reader")
+    nextTray.on("click", () => {
+      showMainWindow()
+    })
+    nextTray.setContextMenu(Menu.buildFromTemplate([
+      { label: "显示主界面", click: () => showMainWindow() },
+      { label: "隐藏主界面", click: () => mainWindow?.hide() },
+      { type: "separator" },
+      { 
+        label: "退出应用", 
+        click: () => {
+          isQuitting = true
+          app.quit()
+        } 
+      }
+    ]))
+    try {
+      const icon = await app.getFileIcon(process.execPath)
+      nextTray.setImage(icon)
+    } catch {}
+    trayCreating = null
+    return nextTray
+  })()
+  return trayCreating
 }
 
 const minimizeToTray = async () => {
