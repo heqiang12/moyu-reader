@@ -16,6 +16,13 @@ contextBridge.exposeInMainWorld("stealth", {
   },
   onNav: (handler: (direction: "next" | "prev") => void) => {
     ipcRenderer.on("stealth:nav", (_, direction: "next" | "prev") => handler(direction))
+  },
+  onInitCursor: (handler: (cursor: any) => void) => {
+    const listener = (_: any, cursor: any) => handler(cursor)
+    ipcRenderer.on("stealth:initCursor", listener)
+    return () => {
+      ipcRenderer.removeListener("stealth:initCursor", listener)
+    }
   }
 })
 

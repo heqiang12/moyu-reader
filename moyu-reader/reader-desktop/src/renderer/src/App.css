@@ -629,7 +629,6 @@ h3 {
   padding: 40px 60px;
   line-height: 1.8;
   color: var(--color-text-main);
-  scroll-behavior: smooth;
 }
 
 .content-text {

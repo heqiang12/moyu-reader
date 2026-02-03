@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   health,
   getBookshelf,
@@ -28,7 +28,7 @@ type ReadingCursor = {
   bookUrl: string
   origin: string
   chapterIndex: number
-  contentOffset?: number
+  progress?: number
 }
 
 const mapKey = (e: React.KeyboardEvent) => {
@@ -163,6 +163,9 @@ const App = () => {
   const [theme, setTheme] = useState<"light" | "sepia" | "dark">("light")
   const [fontSize, setFontSize] = useState(18)
   const [showToc, setShowToc] = useState(false)
+  const [readingSourceLoading, setReadingSourceLoading] = useState(false)
+  const readerBodyRef = useRef<HTMLDivElement | null>(null)
+  const suppressScrollResetRef = useRef(false)
 
   // 模态框状态
   const [modalConfig, setModalConfig] = useState<{
@@ -372,6 +375,44 @@ const App = () => {
   }, [isStealthMode, readingCursor])
 
   useEffect(() => {
+    if (!isStealthMode) return
+    const stealthApi = (window as any).stealth
+    if (!stealthApi || !stealthApi.onInitCursor) return
+    const off = stealthApi.onInitCursor((cursor: ReadingCursor) => {
+      if (!cursor) return
+      setContentLoading(true)
+      setContentError("")
+      setContent("")
+      setChapters([])
+      setDetailChapters([])
+      setReadingCursor(cursor)
+      setActiveChapterIndex(cursor.chapterIndex)
+      setActiveBook(prev => {
+        if (prev && prev.bookUrl === cursor.bookUrl) return prev
+        const fromShelf = books.find(b => b.bookUrl === cursor.bookUrl)
+        if (fromShelf) return { ...fromShelf, origin: cursor.origin } as any
+        return {
+          ...(prev || {}),
+          bookUrl: cursor.bookUrl,
+          origin: cursor.origin
+        } as any
+      })
+      getChapterList(cursor.bookUrl, cursor.origin)
+        .then((list) => {
+          setDetailChapters(list)
+          setChapters(list)
+        })
+        .catch((e: any) => {
+          const message = e instanceof Error ? e.message : String(e)
+          setContentError(message)
+          setContent(`获取目录失败：${message}`)
+          setContentLoading(false)
+        })
+    })
+    return off
+  }, [isStealthMode, books])
+
+  useEffect(() => {
     if (viewMode !== "reading") return
     if (!activeBook) return
     if (activeChapterIndex === null) return
@@ -388,11 +429,39 @@ const App = () => {
     })
   }, [viewMode, activeBook, activeChapterIndex])
 
+  useLayoutEffect(() => {
+    if (viewMode !== "reading") return
+    if (!readingCursor) return
+    const progress = readingCursor.progress
+    if (progress === undefined) return
+    const body = readerBodyRef.current
+    if (!body) return
+    const maxScroll = body.scrollHeight - body.clientHeight
+    if (maxScroll <= 0) return
+    const target = Math.max(0, Math.min(maxScroll, Math.round(maxScroll * progress)))
+    body.scrollTop = target
+  }, [viewMode, content, readingCursor?.progress])
+
+  useLayoutEffect(() => {
+    if (viewMode !== "reading") return
+    if (isStealthMode) return
+    if (readingCursor?.progress !== undefined) return
+    const body = readerBodyRef.current
+    if (!body) return
+    if (suppressScrollResetRef.current) {
+      suppressScrollResetRef.current = false
+      return
+    }
+    body.scrollTop = 0
+  }, [viewMode, activeBook?.bookUrl, activeChapterIndex, isStealthMode, readingCursor?.progress])
+
   useEffect(() => {
+    if (isStealthMode) return
     const appApi = (window as any).app
     if (!appApi || !appApi.onInitReadingCursor) return
     const off = appApi.onInitReadingCursor((cursor: ReadingCursor) => {
       if (!cursor) return
+      suppressScrollResetRef.current = true
       setReadingCursor(cursor)
       const book = books.find(b => b.bookUrl === cursor.bookUrl)
       if (!book) return
@@ -401,7 +470,7 @@ const App = () => {
       setViewMode("reading")
     })
     return off
-  }, [books])
+  }, [books, isStealthMode])
 
   const loadBookshelf = () => {
     getBookshelf().then(setBooks).catch(console.error)
@@ -497,7 +566,7 @@ const App = () => {
     if (!chapter) return
 
     const sourceUrl = activeBook.origin
-    const cacheKey = `${activeBook.bookUrl}::${chapter.index}`
+    const cacheKey = `${activeBook.bookUrl}::${chapter.index}::${sourceUrl}`
     const progressKey = `${activeBook.bookUrl}::${chapter.index}`
     const cacheStore = contentCacheRef.current
     const isInShelf = books.some(b => b.bookUrl === activeBook.bookUrl)
@@ -531,7 +600,7 @@ const App = () => {
     const prefetchChapter = (targetIndex: number) => {
       const target = currentChapters.find(c => c.index === targetIndex)
       if (!target) return
-      const targetKey = `${activeBook.bookUrl}::${target.index}`
+      const targetKey = `${activeBook.bookUrl}::${target.index}::${sourceUrl}`
       if (cacheStore.has(targetKey)) return
       getBookContent({
         bookUrl: activeBook.bookUrl,
@@ -584,7 +653,8 @@ const App = () => {
   useEffect(() => {
     if (!isStealthMode) return
     const normalized = content.replace(/\r/g, "").replace(/\n+/g, "")
-    const lines = splitStealthLines(normalized, stealthSettings.lineChars)
+    const baseText = normalized || content
+    const lines = baseText ? splitStealthLines(baseText, stealthSettings.lineChars) : []
     setStealthLines(lines)
     stealthLinesRef.current = lines
     const pending = pendingStealthIndexRef.current
@@ -592,20 +662,33 @@ const App = () => {
       const nextIndex = Math.max(lines.length - 1, 0)
       setStealthLineIndex(nextIndex)
       stealthLineIndexRef.current = nextIndex
-    } else {
+    } else if (pending === "first") {
       setStealthLineIndex(0)
       stealthLineIndexRef.current = 0
+    } else {
+      const progress = readingCursor?.progress
+      if (typeof progress === "number" && lines.length > 0) {
+        const idx = Math.max(0, Math.min(lines.length - 1, Math.round(progress * (lines.length - 1))))
+        setStealthLineIndex(idx)
+        stealthLineIndexRef.current = idx
+      } else {
+        setStealthLineIndex(0)
+        stealthLineIndexRef.current = 0
+      }
     }
     pendingStealthIndexRef.current = null
   }, [content, isStealthMode, stealthSettings.lineChars])
 
   const handleStealthNext = () => {
-    if (stealthLineIndexRef.current < stealthLinesRef.current.length - 1) {
-      setStealthLineIndex(i => {
-        const next = i + 1
-        stealthLineIndexRef.current = next
-        return next
-      })
+    const total = stealthLinesRef.current.length
+    if (stealthLineIndexRef.current < total - 1) {
+      const next = stealthLineIndexRef.current + 1
+      stealthLineIndexRef.current = next
+      setStealthLineIndex(next)
+      if (isStealthMode && readingCursor) {
+        const progress = total > 1 ? next / (total - 1) : 0
+        setReadingCursor(prev => prev ? { ...prev, progress } : prev)
+      }
       return
     }
     setActiveChapterIndex(i => (i ?? 0) + 1)
@@ -613,12 +696,15 @@ const App = () => {
   }
 
   const handleStealthPrev = () => {
+    const total = stealthLinesRef.current.length
     if (stealthLineIndexRef.current > 0) {
-      setStealthLineIndex(i => {
-        const next = i - 1
-        stealthLineIndexRef.current = next
-        return next
-      })
+      const next = stealthLineIndexRef.current - 1
+      stealthLineIndexRef.current = next
+      setStealthLineIndex(next)
+      if (isStealthMode && readingCursor) {
+        const progress = total > 1 ? next / (total - 1) : 0
+        setReadingCursor(prev => prev ? { ...prev, progress } : prev)
+      }
       return
     }
     if ((activeChapterIndex ?? 0) > 0) {
@@ -633,7 +719,6 @@ const App = () => {
     if (!stealthApi) return
     stealthApi.onVisible((visible: boolean) => {
       setStealthVisible(visible)
-      stealthApi.setPassthrough(!visible)
     })
     stealthApi.onNav((direction: "next" | "prev") => {
       if (direction === "next") {
@@ -645,7 +730,6 @@ const App = () => {
     if (stealthApi.state) {
       stealthApi.state().then((visible: boolean) => {
         setStealthVisible(visible)
-        stealthApi.setPassthrough(!visible)
       })
     }
   }, [isStealthMode])
@@ -784,6 +868,7 @@ const App = () => {
       if (activeBook.bookUrl === targetSource.bookUrl) return
 
       try {
+          setReadingSourceLoading(true)
           const isSaved = books.some(b => b.bookUrl === activeBook.bookUrl || b.name === activeBook.name)
           
           if (isSaved) {
@@ -807,6 +892,8 @@ const App = () => {
           }
       } catch (e: any) {
           showAlert("换源失败", e.message)
+      } finally {
+          setReadingSourceLoading(false)
       }
   }
 
@@ -941,10 +1028,21 @@ const App = () => {
       return
     }
     const origin = (activeBook as SearchBook).origin || ""
-    const cursor: ReadingCursor = readingCursor ?? {
+    let progress: number | undefined
+    const body = readerBodyRef.current
+    if (body) {
+      const maxScroll = body.scrollHeight - body.clientHeight
+      if (maxScroll > 0) {
+        progress = body.scrollTop / maxScroll
+      } else {
+        progress = 0
+      }
+    }
+    const cursor: ReadingCursor = {
       bookUrl: activeBook.bookUrl,
       origin,
-      chapterIndex: activeChapterIndex
+      chapterIndex: activeChapterIndex,
+      progress
     }
     const appApi = (window as any).app
     if (appApi?.openStealth && appApi?.hideMain) {
@@ -966,7 +1064,6 @@ const App = () => {
   const handleStealthLeave = () => {
     stealthHoverRef.current = false
     if (stealthDraggingRef.current) return
-    ;(window as any).stealth?.setPassthrough(true)
     ;(window as any).stealth?.hide?.()
   }
 
@@ -986,7 +1083,6 @@ const App = () => {
         style={{ color: stealthTextColor }}
         onMouseEnter={() => {
           stealthHoverRef.current = true
-          ;(window as any).stealth?.setPassthrough(false)
         }}
         onMouseLeave={handleStealthLeave}
         onPointerLeave={handleStealthLeave}
@@ -1018,7 +1114,6 @@ const App = () => {
                    stealthDraggingRef.current = false
                    setStealthDragging(false)
                   if (!stealthHoverRef.current) {
-                     ;(window as any).stealth?.setPassthrough(true)
                      ;(window as any).stealth?.hide?.()
                    }
                }
@@ -1028,7 +1123,24 @@ const App = () => {
              }}
           />
 
-          <div className="stealth-line" style={{ fontSize: `${stealthSettings.fontSize}px` }} onClick={handleStealthNext} onWheel={(e) => { e.deltaY > 0 ? handleStealthNext() : handleStealthPrev() }}>
+          <div
+            className="stealth-line"
+            style={{ fontSize: `${stealthSettings.fontSize}px` }}
+            onMouseDown={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+            }}
+            onClick={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              handleStealthNext()
+            }}
+            onWheel={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              e.deltaY > 0 ? handleStealthNext() : handleStealthPrev()
+            }}
+          >
             {stealthText}
           </div>
         </div>
@@ -1383,13 +1495,14 @@ const App = () => {
                       <span>{(chapters.find(c => c.index === activeChapterIndex))?.title}</span>
                    </div>
                    <div className="reader-settings">
-                      <button className="btn small" onClick={handleOpenStealth}>隐蔽</button>
-                      
+                      <button className="btn small" onClick={handleOpenStealth} disabled={readingSourceLoading}>隐蔽</button>
+                      {readingSourceLoading && <span className="chip">换源中...</span>}
                       <button className="btn small" onClick={() => setShowToc(!showToc)}>目录</button>
                       {availableSources.length > 0 && (
                            <div className="reader-source-switch">
                                <select 
-                                   value={activeBook.origin} 
+                                  value={activeBook.origin} 
+                                  disabled={readingSourceLoading}
                                    onChange={(e) => {
                                        const target = availableSources.find(s => s.origin === e.target.value)
                                        if(target) handleSwitchSource(target)
@@ -1412,20 +1525,41 @@ const App = () => {
                       </div>
                    </div>
                 </div>
-               <div className="reader-body" style={{fontSize: `${fontSize}px`}}>
+               <div className="reader-body" ref={readerBodyRef} style={{fontSize: `${fontSize}px`}}>
                   {contentLoading ? "加载中..." : contentError ? contentError : (
                     <div className="content-text">
-                      {contentParagraphs.map((paragraph, index) => (
-                        <p key={`${index}-${paragraph.slice(0, 8)}`} className="content-paragraph">
-                          {paragraph}
-                        </p>
-                      ))}
+                      {contentParagraphs.length > 0 ? (
+                        contentParagraphs.map((paragraph, index) => (
+                          <p key={`${index}-${paragraph.slice(0, 8)}`} className="content-paragraph">
+                            {paragraph}
+                          </p>
+                        ))
+                      ) : (
+                        content && (
+                          <p className="content-paragraph" style={{ whiteSpace: "pre-wrap" }}>
+                            {content}
+                          </p>
+                        )
+                      )}
                     </div>
                   )}
                </div>
                 <div className="reader-footer">
-                   <button className="btn secondary" disabled={activeChapterIndex===0} onClick={()=>setActiveChapterIndex(i => (i||0)-1)}>上一章</button>
-                   <button className="btn secondary" onClick={()=>setActiveChapterIndex(i => (i||0)+1)}>下一章</button>
+                   <button
+                     className="btn secondary"
+                     disabled={activeChapterIndex===0}
+                     onClick={()=>{
+                       setActiveChapterIndex(i => (i||0)-1)
+                     }}>
+                     上一章
+                   </button>
+                   <button
+                     className="btn secondary"
+                     onClick={()=>{
+                       setActiveChapterIndex(i => (i||0)+1)
+                     }}>
+                     下一章
+                   </button>
                 </div>
              </div>
           </div>

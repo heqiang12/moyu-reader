@@ -18,7 +18,7 @@ type ReadingCursor = {
   bookUrl: string
   origin: string
   chapterIndex: number
-  contentOffset?: number
+  progress?: number
 }
 let readingCursor: ReadingCursor | null = null
 let isQuitting = false
@@ -70,6 +70,7 @@ const showMainWindow = () => {
   }
   mainWindow.focus()
   if (stealthWindow && stealthWindow.isVisible()) {
+    stealthWindow.setIgnoreMouseEvents(true, { forward: true })
     stealthWindow.hide()
     stealthWindow.webContents.send("stealth:visible", false)
   }
@@ -206,8 +207,13 @@ const registerShortcuts = () => {
     globalShortcut.register(shortcuts.boss, () => {
       if (!stealthWindow) return
       const visible = stealthWindow.isVisible()
-      if (visible) stealthWindow.hide()
-      else stealthWindow.show()
+      if (visible) {
+        stealthWindow.setIgnoreMouseEvents(true, { forward: true })
+        stealthWindow.hide()
+      } else {
+        stealthWindow.setIgnoreMouseEvents(false)
+        stealthWindow.show()
+      }
       stealthWindow.webContents.send("stealth:visible", !visible)
     })
   }
@@ -324,6 +330,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("app:openStealth", async (_, cursor: ReadingCursor) => {
     readingCursor = cursor
     if (!stealthWindow) return false
+    stealthWindow.setIgnoreMouseEvents(false)
     if (!stealthWindow.isVisible()) {
       stealthWindow.show()
     }
@@ -344,6 +351,7 @@ app.whenReady().then(async () => {
   })
   ipcMain.handle("stealth:show", async () => {
     if (stealthWindow) {
+      stealthWindow.setIgnoreMouseEvents(false)
       stealthWindow.show()
       stealthWindow.webContents.send("stealth:visible", true)
       return true
@@ -352,6 +360,7 @@ app.whenReady().then(async () => {
   })
   ipcMain.handle("stealth:hide", async () => {
     if (stealthWindow) {
+      stealthWindow.setIgnoreMouseEvents(true, { forward: true })
       stealthWindow.hide()
       stealthWindow.webContents.send("stealth:visible", false)
       return true
