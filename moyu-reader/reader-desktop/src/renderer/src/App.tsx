@@ -112,6 +112,8 @@ const App = () => {
   const stealthLineIndexRef = useRef(0)
   const stealthBoundsTimerRef = useRef<number | null>(null)
   const stealthDraggingRef = useRef(false)
+  const stealthDragCleanupRef = useRef<(() => void) | null>(null)
+  const availableSourcesRequestRef = useRef(0)
   const stealthHoverRef = useRef(false)
   const stealthBoundariesRef = useRef<Array<{ start: number; end: number }>>([])
   const [stealthSettings, setStealthSettings] = useState({
@@ -735,8 +737,13 @@ const App = () => {
 
   useEffect(() => {
      if (viewMode === "reading" && activeBook) {
+         const requestId = ++availableSourcesRequestRef.current
+         const currentBook = activeBook as SearchBook
          getAvailableBookSource(activeBook.bookUrl)
-             .then(list => setAvailableSources((prev) => mergeSources(prev, list)))
+             .then(list => {
+                 if (availableSourcesRequestRef.current !== requestId) return
+                 setAvailableSources(mergeSources([currentBook], list))
+             })
              .catch(() => {})
      }
   }, [viewMode, activeBook?.bookUrl])
@@ -744,8 +751,13 @@ const App = () => {
   useEffect(() => {
     if (viewMode !== "detail") return
     if (!activeBook) return
+    const requestId = ++availableSourcesRequestRef.current
+    const currentBook = activeBook as SearchBook
     getAvailableBookSource(activeBook.bookUrl)
-      .then(list => setAvailableSources((prev) => mergeSources(prev, list)))
+      .then(list => {
+        if (availableSourcesRequestRef.current !== requestId) return
+        setAvailableSources(mergeSources([currentBook], list))
+      })
       .catch(() => {})
   }, [viewMode, activeBook?.bookUrl])
 
@@ -857,6 +869,8 @@ const App = () => {
     setViewMode("detail")
     setDetailLoading(true)
     setDetailChapters([])
+    availableSourcesRequestRef.current += 1
+    setAvailableSources(mergeSources([book as SearchBook], []))
     
     // 如果是搜索结果，可能需要传 origin 作为 sourceUrl
     const sourceUrl = (book as SearchBook).origin
@@ -871,10 +885,15 @@ const App = () => {
     // 关键逻辑：填充可用书源
     const searchBook = book as SearchBook & { sources?: SearchBook[] }
     if (searchBook.sources && searchBook.sources.length > 0) {
-        setAvailableSources((prev) => mergeSources(prev, searchBook.sources || []))
+        availableSourcesRequestRef.current += 1
+        setAvailableSources(mergeSources([book as SearchBook], searchBook.sources || []))
     } else {
+        const requestId = ++availableSourcesRequestRef.current
         getAvailableBookSource(book.bookUrl)
-            .then(list => setAvailableSources((prev) => mergeSources(prev, list)))
+            .then(list => {
+                if (availableSourcesRequestRef.current !== requestId) return
+                setAvailableSources(mergeSources([book as SearchBook], list))
+            })
             .catch(() => {})
     }
   }
@@ -882,13 +901,30 @@ const App = () => {
   const [availableSources, setAvailableSources] = useState<SearchBook[]>([])
   const [sourcesRefreshing, setSourcesRefreshing] = useState(false)
   
+  const pickChapterIndexAfterSourceSwitch = (nextChapters: BookChapter[]) => {
+      if (nextChapters.length === 0) return null
+      const currentList = chapters.length > 0 ? chapters : detailChapters
+      const currentChapter = currentList.find((c) => c.index === activeChapterIndex)
+      if (currentChapter) {
+          const sameTitle = nextChapters.find((c) => c.title === currentChapter.title)
+          if (sameTitle) return sameTitle.index
+      }
+      if (activeChapterIndex !== null) {
+          const sameIndex = nextChapters.find((c) => c.index === activeChapterIndex)
+          if (sameIndex) return sameIndex.index
+      }
+      return nextChapters[0].index
+  }
+  
   const handleSwitchSource = async (targetSource: SearchBook) => {
       if (!activeBook) return
-      if (activeBook.bookUrl === targetSource.bookUrl) return
+      if (activeBook.bookUrl === targetSource.bookUrl && activeBook.origin === targetSource.origin) return
 
       try {
+          availableSourcesRequestRef.current += 1
           setReadingSourceLoading(true)
-          const isSaved = books.some(b => b.bookUrl === activeBook.bookUrl || b.name === activeBook.name)
+          setDetailLoading(true)
+          const isSaved = books.some(b => b.bookUrl === activeBook.bookUrl)
           
           if (isSaved) {
               const updatedBook = await changeBookSource(activeBook.bookUrl, targetSource.bookUrl, targetSource.origin)
@@ -898,20 +934,27 @@ const App = () => {
               
               setDetailLoading(true)
               const list = await getChapterList(updatedBook.bookUrl, updatedBook.origin)
+              const nextChapterIndex = pickChapterIndexAfterSourceSwitch(list)
               setDetailChapters(list)
+              if (viewMode === "reading" && nextChapterIndex !== null) setActiveChapterIndex(nextChapterIndex)
+              setAvailableSources((prev) => mergeSources([updatedBook as SearchBook], prev))
               if (viewMode === "reading") setChapters(list) // 关键：如果在阅读中，同步更新阅读目录
               setDetailLoading(false)
           } else {
               setActiveBook(targetSource)
               setDetailLoading(true)
               const list = await getChapterList(targetSource.bookUrl, targetSource.origin)
+              const nextChapterIndex = pickChapterIndexAfterSourceSwitch(list)
               setDetailChapters(list)
+              if (viewMode === "reading" && nextChapterIndex !== null) setActiveChapterIndex(nextChapterIndex)
+              setAvailableSources((prev) => mergeSources([targetSource], prev))
               if (viewMode === "reading") setChapters(list) // 关键：同步更新
               setDetailLoading(false)
           }
       } catch (e: any) {
           showAlert("换源失败", e.message)
       } finally {
+          setDetailLoading(false)
           setReadingSourceLoading(false)
       }
   }
@@ -1080,11 +1123,32 @@ const App = () => {
     showAlert("无法打开隐蔽窗口", "当前环境不支持隐蔽窗口")
   }
 
+  const hideStealthWindow = () => {
+    ;(window as any).stealth?.hide?.()
+  }
+
+  const finishStealthDragging = () => {
+    stealthDragCleanupRef.current?.()
+    stealthDragCleanupRef.current = null
+    if (!stealthDraggingRef.current) return
+    stealthDraggingRef.current = false
+    setStealthDragging(false)
+    if (!stealthHoverRef.current) {
+      hideStealthWindow()
+    }
+  }
+
   const handleStealthLeave = () => {
     stealthHoverRef.current = false
     if (stealthDraggingRef.current) return
-    ;(window as any).stealth?.hide?.()
+    hideStealthWindow()
   }
+
+  useEffect(() => {
+    return () => {
+      finishStealthDragging()
+    }
+  }, [])
 
   const isReading = viewMode === "reading"
   const normalizedContent = content.replace(/\r/g, "").replace(/\n+/g, "")
@@ -1109,8 +1173,11 @@ const App = () => {
       <div
         className={`stealth-root ${stealthVisible ? "visible" : ""} ${stealthDragging ? "dragging" : ""}`}
         style={{ color: stealthTextColor }}
-        onMouseEnter={() => {
+        onMouseEnter={(e) => {
           stealthHoverRef.current = true
+          if (stealthDraggingRef.current && e.buttons === 0) {
+            finishStealthDragging()
+          }
         }}
         onMouseLeave={handleStealthLeave}
         onPointerLeave={handleStealthLeave}
@@ -1120,11 +1187,13 @@ const App = () => {
           <div 
              className="stealth-drag-bar" 
              onMouseDown={(e) => {
-               e.preventDefault()
-               stealthDraggingRef.current = true
-               setStealthDragging(true)
-               let lastScreenX = e.screenX
-               let lastScreenY = e.screenY
+                e.preventDefault()
+                stealthDragCleanupRef.current?.()
+                stealthDragCleanupRef.current = null
+                stealthDraggingRef.current = true
+                setStealthDragging(true)
+                let lastScreenX = e.screenX
+                let lastScreenY = e.screenY
                
                const moveHandler = (ev: MouseEvent) => {
                    const dx = ev.screenX - lastScreenX
@@ -1136,19 +1205,22 @@ const App = () => {
                    }
                }
                
-               const upHandler = () => {
-                   window.removeEventListener('mousemove', moveHandler)
-                   window.removeEventListener('mouseup', upHandler)
-                   stealthDraggingRef.current = false
-                   setStealthDragging(false)
-                  if (!stealthHoverRef.current) {
-                     ;(window as any).stealth?.hide?.()
-                   }
-               }
-               
-               window.addEventListener('mousemove', moveHandler)
-               window.addEventListener('mouseup', upHandler)
-             }}
+                const upHandler = () => {
+                    finishStealthDragging()
+                }
+                const blurHandler = () => {
+                    finishStealthDragging()
+                }
+                
+                window.addEventListener('mousemove', moveHandler, true)
+                window.addEventListener('mouseup', upHandler, true)
+                window.addEventListener('blur', blurHandler)
+                stealthDragCleanupRef.current = () => {
+                    window.removeEventListener('mousemove', moveHandler, true)
+                    window.removeEventListener('mouseup', upHandler, true)
+                    window.removeEventListener('blur', blurHandler)
+                }
+              }}
           />
 
           <div
@@ -1350,11 +1422,13 @@ const App = () => {
                            onClick={() => {
                                if (sourcesRefreshing) return
                                setSourcesRefreshing(true)
-                               getAvailableBookSource(activeBook.bookUrl, 1)
-                                   .then(list => {
-                                       setAvailableSources((prev) => mergeSources(prev, list))
+                               const requestId = ++availableSourcesRequestRef.current
+                                getAvailableBookSource(activeBook.bookUrl, 1)
+                                    .then(list => {
+                                       if (availableSourcesRequestRef.current !== requestId) return
+                                       setAvailableSources(mergeSources([activeBook as SearchBook], list))
                                        showToast(`已发现 ${list.length} 个书源`)
-                                   })
+                                    })
                                    .catch(e => showAlert("刷新失败", e.message))
                                    .finally(() => setSourcesRefreshing(false))
                            }}
