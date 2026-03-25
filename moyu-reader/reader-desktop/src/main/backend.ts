@@ -1,4 +1,5 @@
 import { spawn } from "child_process"
+import type { StdioOptions } from "child_process"
 import { join } from "path"
 import { readdirSync, existsSync, createWriteStream } from "fs"
 import { app } from "electron"
@@ -66,7 +67,7 @@ export const ensureBackend = async () => {
   const isPackaged = Boolean(app && app.isPackaged)
   const javaCmd = process.platform === "win32" && isPackaged ? "javaw" : "java"
   const args = [...jvmArgs, ...storageArg, "-jar", jar, `--reader.server.port=${PORT}`]
-  const stdio = isPackaged ? (["ignore", "pipe", "pipe"] as const) : ("inherit" as const)
+  const stdio: StdioOptions = isPackaged ? ["ignore", "pipe", "pipe"] : "inherit"
 
   const spawnOnce = (cmd: string) =>
     spawn(cmd, args, {
@@ -76,22 +77,30 @@ export const ensureBackend = async () => {
       windowsHide: true
     })
 
-  child = spawnOnce(javaCmd)
-  child.on("error", () => {
-    if (javaCmd === "javaw") {
-      child = spawnOnce("java")
-    }
-  })
-
-  if (isPackaged && child.stdout && child.stderr) {
+  const attachLog = (proc: ReturnType<typeof spawn>) => {
+    if (!isPackaged) return
+    if (!proc.stdout || !proc.stderr) return
     const logPath = join(app.getPath("userData"), "backend.log")
     const stream = createWriteStream(logPath, { flags: "a" })
-    child.stdout.pipe(stream)
-    child.stderr.pipe(stream)
-    child.on("close", () => {
+    proc.stdout.pipe(stream)
+    proc.stderr.pipe(stream)
+    proc.on("close", () => {
       stream.end()
     })
   }
+
+  let proc = spawnOnce(javaCmd)
+  child = proc
+  attachLog(proc)
+
+  proc.on("error", () => {
+    if (javaCmd !== "javaw") return
+    const next = spawnOnce("java")
+    child = next
+    proc = next
+    attachLog(next)
+  })
+
   for (let i = 0; i < 20; i++) {
     if (await health()) return
     await sleep(500)
