@@ -382,8 +382,11 @@ class YueduApi : RestVerticle() {
         SpringContextUtils.getApplicationContext().publishEvent(SpringEvent(this as java.lang.Object, "READY", ""));
     }
 
-    override fun onStartError() {
-        SpringContextUtils.getApplicationContext().publishEvent(SpringEvent(this as java.lang.Object, "START_ERROR", "应用启动失败，请检查" + port + "端口是否被占用"));
+    override fun onStartError(cause: Throwable?) {
+        val msg = "应用启动失败，请检查" + port + "端口是否被占用。cause=" + (cause?.message ?: "unknown")
+        logger.error("onStartError: {}", msg, cause)
+        SpringContextUtils.getApplicationContext().publishEvent(SpringEvent(this as java.lang.Object, "START_ERROR", msg));
+        kotlin.system.exitProcess(1)
     }
 
     override fun onHandlerError(ctx: RoutingContext, error: Exception) {

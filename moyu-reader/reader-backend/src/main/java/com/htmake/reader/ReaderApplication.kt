@@ -35,6 +35,7 @@ class ReaderApplication {
 
     @PostConstruct
     fun deployVerticle() {
+        logger.info("deployVerticle beanInstance={} yueduApiInstance={}", System.identityHashCode(this), System.identityHashCode(yueduApi))
         Json.mapper.apply {
             registerKotlinModule()
         }
@@ -69,7 +70,6 @@ class ReaderApplication {
 fun main(args: Array<String>) {
     SpringApplication.run(ReaderApplication::class.java, *args)
 }
-
 
 
 

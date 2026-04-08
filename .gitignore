@@ -17,9 +17,13 @@ storage/
 .backend-port
 out/
 dist/
+release/
+**/resources/jre/
 **/build/
 **/.gradle/
 **/node_modules/
+.trae/
+nul
 *.iml
 *.iws
 *.ipr
