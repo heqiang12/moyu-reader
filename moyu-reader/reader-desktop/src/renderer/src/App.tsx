@@ -765,9 +765,12 @@ const App = () => {
          getAvailableBookSource(activeBook.bookUrl)
              .then(list => {
                  if (availableSourcesRequestRef.current !== requestId) return
-                 setAvailableSources(mergeSources([currentBook], list))
+                 setAvailableSources(mergeBookWithSources(currentBook, list))
+              })
+             .catch(() => {
+                 if (availableSourcesRequestRef.current !== requestId) return
+                 setAvailableSources(mergeBookWithSources(currentBook, []))
              })
-             .catch(() => {})
      }
   }, [viewMode, activeBook?.bookUrl])
 
@@ -779,9 +782,12 @@ const App = () => {
     getAvailableBookSource(activeBook.bookUrl)
       .then(list => {
         if (availableSourcesRequestRef.current !== requestId) return
-        setAvailableSources(mergeSources([currentBook], list))
+        setAvailableSources(mergeBookWithSources(currentBook, list))
       })
-      .catch(() => {})
+      .catch(() => {
+        if (availableSourcesRequestRef.current !== requestId) return
+        setAvailableSources(mergeBookWithSources(currentBook, []))
+      })
   }, [viewMode, activeBook?.bookUrl])
 
   // Ref to hold the close function
@@ -869,6 +875,11 @@ const App = () => {
     return Array.from(map.values())
   }
 
+  const mergeBookWithSources = (book: SearchBook, list: SearchBook[]) => {
+    const fromBook = ((book as SearchBook & { sources?: SearchBook[] }).sources || [])
+    return mergeSources(mergeSources([book], fromBook), list)
+  }
+
   const handleStartStealthReadingFromDetail = () => {
     if (!activeBook) return
     const startIndex = detailChapters.length > 0 ? detailChapters[0].index : 0
@@ -901,15 +912,18 @@ const App = () => {
     const searchBook = book as SearchBook & { sources?: SearchBook[] }
     if (searchBook.sources && searchBook.sources.length > 0) {
         availableSourcesRequestRef.current += 1
-        setAvailableSources(mergeSources([book as SearchBook], searchBook.sources || []))
+        setAvailableSources(mergeBookWithSources(book as SearchBook, searchBook.sources || []))
     } else {
         const requestId = ++availableSourcesRequestRef.current
         getAvailableBookSource(book.bookUrl)
             .then(list => {
                 if (availableSourcesRequestRef.current !== requestId) return
-                setAvailableSources(mergeSources([book as SearchBook], list))
+                setAvailableSources(mergeBookWithSources(book as SearchBook, list))
             })
-            .catch(() => {})
+            .catch(() => {
+                if (availableSourcesRequestRef.current !== requestId) return
+                setAvailableSources(mergeBookWithSources(book as SearchBook, []))
+            })
     }
   }
 
@@ -1441,7 +1455,7 @@ const App = () => {
                                 getAvailableBookSource(activeBook.bookUrl, 1)
                                     .then(list => {
                                        if (availableSourcesRequestRef.current !== requestId) return
-                                       setAvailableSources(mergeSources([activeBook as SearchBook], list))
+                                        setAvailableSources(mergeBookWithSources(activeBook as SearchBook, list))
                                        showToast(`已发现 ${list.length} 个书源`)
                                     })
                                    .catch(e => showAlert("刷新失败", e.message))
