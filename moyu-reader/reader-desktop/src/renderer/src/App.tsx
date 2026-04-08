@@ -162,6 +162,7 @@ const App = () => {
   const [bookSourceError, setBookSourceError] = useState("")
   const [deletingSourceUrl, setDeletingSourceUrl] = useState("")
   const [theme, setTheme] = useState<"light" | "sepia" | "dark">("light")
+  const [actualPort, setActualPort] = useState<string>("46667")
   const [fontSize, setFontSize] = useState(18)
   const [showToc, setShowToc] = useState(false)
   const [readingSourceLoading, setReadingSourceLoading] = useState(false)
@@ -314,9 +315,30 @@ const App = () => {
       })
   }
 
-  // 初始化检查
+  // 初始化检查（轮询重试，直到后端就绪）
   useEffect(() => {
-    health().then(setBackendReady)
+    let cancelled = false
+    let retries = 0
+    const checkHealth = async () => {
+      // 1. 先验证可用性
+      const ok = await health()
+      if (cancelled) return
+      setBackendReady(ok)
+
+      if (ok) {
+          // 2. 如果可用了，就去拉一次真实端口，用于 UI 显示
+          try {
+             const url = await (window as any).backend?.getBaseUrl?.()
+             if (url) setActualPort(url.split(":").at(-1) || "46667")
+          } catch {}
+      }
+
+      if (!ok && retries < 30) {
+        retries++
+        setTimeout(checkHealth, 3000) // 每 3 秒重试，最多 30 次（约 90 秒）
+      }
+    }
+    checkHealth()
     loadBookshelf()
 
     const appApi = (window as any).app
@@ -332,6 +354,7 @@ const App = () => {
         setShowCloseDialog(true)
       })
     }
+    return () => { cancelled = true }
   }, [])
 
   useEffect(() => {
@@ -764,7 +787,7 @@ const App = () => {
   // Ref to hold the close function
   const searchCloseRef = useRef<(() => void) | null>(null)
 
-  const handleSearch = () => {
+  const handleSearch = async () => {
     if (!searchKey.trim()) return
     
     if (searchCloseRef.current) {
@@ -777,6 +800,9 @@ const App = () => {
     setSearchResults([]) 
     setViewMode("discovery")
 
+    // 先获取最新 baseUrl，确保 SSE 用正确端口
+    const baseUrl = await (window as any).backend?.getBaseUrl?.().catch(() => "") || ""
+
     // Map to store grouped results: key -> { primary: book, sources: [book] }
     const resultMap = new Map<string, SearchBook & { sources?: SearchBook[] }>()
 
@@ -784,16 +810,6 @@ const App = () => {
         searchKey.trim(),
         (data) => {
             setSearchResults(prev => {
-                // We need to re-construct the list from the map to ensure order and updates
-                // But efficient setState is tricky with maps.
-                // We'll simplisticly merge into the map then convert to array.
-                // Since this is inside setState updater, we shouldn't mutate external map? 
-                // Actually we can maintain the map outside? No, multiple batches.
-                // Better: maintain map in a Ref or just rebuild list.
-                // List rebuild for 100 items is fine.
-                
-                // Let's use the Functional Update to merge "new data" into "prev state"
-                
                 const nextMap = new Map<string, SearchBook & { sources?: SearchBook[] }>()
                 prev.forEach(b => nextMap.set(b.name + "_" + b.author, b))
                 
@@ -806,8 +822,6 @@ const App = () => {
                          if (!existing.sources.some(s => s.origin === book.origin)) {
                              existing.sources.push(book)
                          }
-                         // Optional: Pick the "better" source as primary? 
-                         // For now, keep the first one found as primary.
                     } else {
                          nextMap.set(key, { ...book, sources: [book] })
                     }
@@ -825,7 +839,8 @@ const App = () => {
              if (msg.includes("未配置书源")) setViewMode("source")
              setSearchLoading(false)
              searchCloseRef.current = null
-        }
+        },
+        baseUrl
     )
   }
 
@@ -1285,7 +1300,7 @@ const App = () => {
             </button>
           </nav>
           <div className="status">
-             <div>后端: {backendReady ? "正常 (43967)" : "检测中..."} | 前端: {window.location.port}</div>
+             <div>后端: {backendReady ? `正常 (${actualPort})` : "未就绪"} | 前端: {window.location.port}</div>
           </div>
         </aside>
       )}

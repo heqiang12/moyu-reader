@@ -1,7 +1,7 @@
-import { app, BrowserWindow, ipcMain, globalShortcut, Menu, Tray, nativeImage } from "electron"
+import { app, BrowserWindow, ipcMain, globalShortcut, Menu, Tray, nativeImage, dialog } from "electron"
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs"
 import { join } from "path"
-import { ensureBackend, stopBackend } from "./backend"
+import { ensureBackend, stopBackend, getBackendBaseUrl } from "./backend"
 
 let mainWindow: BrowserWindow | null = null
 let stealthWindow: BrowserWindow | null = null
@@ -23,6 +23,13 @@ type ReadingCursor = {
 }
 let readingCursor: ReadingCursor | null = null
 let isQuitting = false
+
+process.on("uncaughtException", (err) => {
+  log(`uncaughtException: ${err?.stack || err}`)
+})
+process.on("unhandledRejection", (reason) => {
+  log(`unhandledRejection: ${String(reason)}`)
+})
 
 const log = (msg: string) => {
   try {
@@ -64,6 +71,17 @@ const saveSettings = () => {
   } catch {}
 }
 
+const gotSingleLock = app.requestSingleInstanceLock()
+if (!gotSingleLock) {
+  log("Second instance detected, quitting current process")
+  app.quit()
+} else {
+  app.on("second-instance", () => {
+    log("second-instance event, trying to show existing window")
+    showMainWindow()
+  })
+}
+
 const showMainWindow = () => {
   if (!mainWindow) return false
   if (!mainWindow.isVisible()) {
@@ -94,7 +112,15 @@ const ensureTray = async () => {
     const iconPath = app.isPackaged
       ? join(process.resourcesPath, "logo.ico")
       : join(__dirname, "../../logo.ico")
-    const image = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty()
+    let image = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty()
+    if (image.isEmpty()) {
+      try {
+        image = await app.getFileIcon(process.execPath)
+      } catch {}
+    }
+    if (image.isEmpty()) {
+      throw new Error("tray icon is empty")
+    }
     const nextTray = new Tray(image)
     tray = nextTray
     nextTray.setToolTip("Moyu Reader")
@@ -113,21 +139,23 @@ const ensureTray = async () => {
         } 
       }
     ]))
-    try {
-      if (image.isEmpty()) {
-        const icon = await app.getFileIcon(process.execPath)
-        nextTray.setImage(icon)
-      }
-    } catch {}
-    trayCreating = null
     return nextTray
   })()
+  trayCreating.finally(() => {
+    trayCreating = null
+  })
   return trayCreating
 }
 
 const minimizeToTray = async () => {
   if (!mainWindow) return false
-  await ensureTray()
+  try {
+    await ensureTray()
+  } catch (e) {
+    log(`minimizeToTray failed to ensure tray: ${String(e)}`)
+    dialog.showErrorBox("托盘初始化失败", "无法创建托盘图标，窗口将保持显示。")
+    return false
+  }
   mainWindow.hide()
   return true
 }
@@ -160,6 +188,7 @@ const createWindow = () => {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
+    show: false,
     icon: iconPath,
     webPreferences: {
       contextIsolation: true,
@@ -174,6 +203,27 @@ const createWindow = () => {
   } else {
     mainWindow.loadFile(join(__dirname, "../renderer/index.html"))
   }
+
+  mainWindow.once("ready-to-show", () => {
+    log("Main window ready-to-show")
+    mainWindow?.show()
+    mainWindow?.focus()
+  })
+  mainWindow.webContents.on("did-finish-load", () => {
+    log("Main window did-finish-load")
+  })
+  mainWindow.webContents.on("did-fail-load", (_, code, desc) => {
+    log(`Main window did-fail-load: ${code} ${desc}`)
+    dialog.showErrorBox("界面加载失败", `错误码: ${code}\n${desc}`)
+  })
+  // Fallback: if ready-to-show didn't fire for some reason, force showing.
+  setTimeout(() => {
+    if (mainWindow && !mainWindow.isVisible() && !mainWindow.isDestroyed()) {
+      log("Main window show fallback timeout reached, forcing show()")
+      mainWindow.show()
+      mainWindow.focus()
+    }
+  }, 4000)
 
   mainWindow.on('close', (e) => {
     log(`Window closing. isQuitting=${isQuitting}, closeAction=${closeAction}`)
@@ -267,7 +317,18 @@ const registerShortcuts = () => {
 app.whenReady().then(async () => {
   log("App ready")
   loadSettings()
-  await ensureBackend()
+  createWindow()
+  void ensureBackend().catch((e) => {
+    const message = e instanceof Error ? e.message : String(e)
+    log(`ensureBackend failed: ${message}`)
+    const backendLogPath = join(app.getPath("userData"), "backend.log")
+    dialog.showErrorBox("后端启动失败", `${message}\n\n可查看日志：\n${backendLogPath}\n\n请尝试重启应用。`)
+  })
+  if (closeAction === "hide") {
+    void ensureTray().catch((e) => {
+      log(`ensureTray on startup failed: ${String(e)}`)
+    })
+  }
   ipcMain.on('app:window-move', (event, { x, y }) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (win) {
@@ -279,12 +340,18 @@ app.whenReady().then(async () => {
     try {
       const controller = new AbortController()
       const id = setTimeout(() => controller.abort(), 3000)
-      const res = await fetch("http://localhost:43967/health", { signal: controller.signal })
+      const res = await fetch(`${getBackendBaseUrl()}/health`, { signal: controller.signal })
       clearTimeout(id)
       return res.ok
     } catch {
       return false
     }
+  })
+  ipcMain.on("backend:getBaseUrlSync", (event) => {
+    event.returnValue = getBackendBaseUrl()
+  })
+  ipcMain.handle("backend:getBaseUrl", async () => {
+    return getBackendBaseUrl()
   })
 
   ipcMain.handle("fetch:url", async (_, url: string) => {
@@ -296,8 +363,6 @@ app.whenReady().then(async () => {
       throw new Error(e.message)
     }
   })
-  createWindow()
-
   ipcMain.handle("app:minimizeToTray", async () => {
     return minimizeToTray()
   })

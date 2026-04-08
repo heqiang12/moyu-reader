@@ -13,6 +13,10 @@ module.exports = {
       filter: ["reader-backend-*.jar"]
     },
     {
+      from: "resources/jre",
+      to: "jre"
+    },
+    {
       from: "logo.ico",
       to: "logo.ico"
     }
