@@ -17,18 +17,32 @@ import mu.KotlinLogging
 import com.htmake.reader.utils.error
 import com.htmake.reader.utils.success
 import java.net.URLDecoder
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.util.concurrent.atomic.AtomicInteger
+import java.net.ServerSocket
+import java.io.File
+import kotlin.random.Random
 
 
 private val logger = KotlinLogging.logger {}
+private val startSeq = AtomicInteger(0)
 
 abstract class RestVerticle : CoroutineVerticle() {
 
     protected lateinit var router: Router
 
     open var port: Int = 8080
+    
+    // 端口重试配置
+    private val maxPortRetries = 10
+    private val randomPortMin = 20000
+    private val randomPortMax = 50000
 
     override suspend fun start() {
         super.start()
+        val seq = startSeq.incrementAndGet()
+        logger.info("RestVerticle.start seq={} instance={} class={}", seq, System.identityHashCode(this), this::class.java.name)
         router = Router.router(vertx)
         val cookieName = "reader.session"
 	    router.route().handler(
@@ -95,16 +109,125 @@ abstract class RestVerticle : CoroutineVerticle() {
         }
 
         logger.info("port: {}", port)
-        vertx.createHttpServer().requestHandler(router).exceptionHandler{error ->
-            onException(error)
-        }.listen(port) { res ->
-            if (res.succeeded()) {
-                logger.info("Server running at: http://localhost:{}", port);
-                logger.info("Web reader running at: http://localhost:{}", port);
-                started();
-            } else {
-                onStartError();
+        tryBindWithRetry(port)
+    }
+    
+    /**
+     * 尝试绑定端口，失败时自动重试其他端口
+     * 解决 Windows Hyper-V 动态端口保留导致的 "Address already in use" 问题
+     */
+    private fun tryBindWithRetry(initialPort: Int) {
+        var currentPort = initialPort
+        var attempt = 0
+        
+        fun doBind() {
+            attempt++
+            logger.info("Attempting to bind port {} (attempt {}/{})", currentPort, attempt, maxPortRetries + 1)
+            
+            vertx.createHttpServer().requestHandler(router).exceptionHandler { error ->
+                onException(error)
+            }.listen(currentPort, "127.0.0.1") { res ->
+                if (res.succeeded()) {
+                    port = currentPort
+                    // 通过系统属性暴露最终端口，便于外部探测
+                    System.setProperty("reader.server.actualPort", currentPort.toString())
+                    // 写入端口文件，供前端发现
+                    writePortFile(currentPort)
+                    logger.info("Server running at: http://localhost:{}", currentPort)
+                    logger.info("Web reader running at: http://localhost:{}", currentPort)
+                    started()
+                } else {
+                    val cause = res.cause()
+                    val isBindError = cause is java.net.BindException || 
+                                      cause?.message?.contains("bind", ignoreCase = true) == true ||
+                                      cause?.message?.contains("Address already in use", ignoreCase = true) == true
+                    
+                    logger.error("HTTP server listen failed on port {} (attempt {}): {}", currentPort, attempt, cause?.message)
+                    
+                    if (isBindError && attempt <= maxPortRetries) {
+                        // 端口绑定失败，尝试随机端口
+                        val nextPort = if (attempt == 1) {
+                            // 第一次失败，尝试检测可用端口
+                            findAvailablePort()
+                        } else {
+                            Random.nextInt(randomPortMin, randomPortMax)
+                        }
+                        logger.info("Port {} unavailable, retrying with port {}", currentPort, nextPort)
+                        currentPort = nextPort
+                        vertx.setTimer(100) { doBind() }
+                    } else {
+                        // 重试次数用尽或非绑定错误
+                        if (System.getProperty("os.name").startsWith("Windows", true)) {
+                            try {
+                                val process = ProcessBuilder("cmd", "/c", "netstat -ano | findstr :" + currentPort).start()
+                                val text = BufferedReader(InputStreamReader(process.inputStream))
+                                    .readLines()
+                                    .joinToString("\n")
+                                if (text.isNotBlank()) {
+                                    logger.error("Port {} netstat snapshot:\n{}", currentPort, text)
+                                } else {
+                                    logger.error("Port {} netstat snapshot is empty (likely Hyper-V reserved)", currentPort)
+                                }
+                            } catch (e: Exception) {
+                                logger.error("Failed to collect netstat snapshot", e)
+                            }
+                        }
+                        onStartError(cause)
+                    }
+                }
             }
+        }
+        
+        doBind()
+    }
+    
+    /**
+     * 检测可用端口
+     */
+    private fun findAvailablePort(): Int {
+        // 优先尝试原端口附近
+        for (offset in 1..10) {
+            val candidate = port + offset
+            if (isPortAvailable(candidate)) {
+                return candidate
+            }
+        }
+        // 回退到随机端口
+        for (i in 0..20) {
+            val candidate = Random.nextInt(randomPortMin, randomPortMax)
+            if (isPortAvailable(candidate)) {
+                return candidate
+            }
+        }
+        // 最后返回一个随机值，让系统决定
+        return Random.nextInt(randomPortMin, randomPortMax)
+    }
+    
+    /**
+     * 快速检测端口是否可用（通过尝试绑定）
+     */
+    private fun isPortAvailable(portToCheck: Int): Boolean {
+        return try {
+            ServerSocket(portToCheck).use { true }
+        } catch (e: Exception) {
+            false
+        }
+    }
+    
+    /**
+     * 写入端口文件，供前端发现后端实际监听的端口
+     * 文件位置：工作目录下的 .backend-port
+     */
+    private fun writePortFile(actualPort: Int) {
+        try {
+            val workDir = System.getProperty("user.dir")
+            val portFile = File(workDir, ".backend-port")
+            portFile.writeText(actualPort.toString())
+            logger.info("Port file written: {} -> {}", portFile.absolutePath, actualPort)
+            // 设置文件删除钩子，进程退出时清理
+            portFile.deleteOnExit()
+        } catch (e: Exception) {
+            logger.warn("Failed to write port file: {}", e.message)
         }
     }
 
@@ -114,7 +237,7 @@ abstract class RestVerticle : CoroutineVerticle() {
         logger.error("vertx exception: {}", error)
     }
 
-    open fun onStartError() {
+    open fun onStartError(cause: Throwable? = null) {
     }
 
     open fun started() {

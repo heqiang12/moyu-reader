@@ -2,12 +2,24 @@
 .DS_Store
 Thumbs.db
 *.log
+backend.log
+debug.log
 
 # IDEs and Editors
 .idea/
 .vscode/
+.trae/
 *.swp
 *.swo
+
+# Data & Backend
+storage/
+.backend-port
+out/
+dist/
+**/build/
+**/.gradle/
+**/node_modules/
 *.iml
 *.iws
 *.ipr
